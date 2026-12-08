@@ -1,0 +1,52 @@
+import type {
+  AppInfo,
+  ArtistPatch,
+  ArtistWithCount,
+  LibraryStats,
+  Playlist,
+  Root,
+  ScanProgress,
+  ScanResult,
+  Song,
+  SongFilter,
+  SongPatch,
+  TrayCommand,
+  TrayState,
+} from './types'
+
+/**
+ * Contrato de la API que el Preload expone al Renderer a través de
+ * `contextBridge`. Es la única superficie de comunicación permitida.
+ */
+export interface MusicCheckApi {
+  selectFolder(): Promise<Root | null>
+  listRoots(): Promise<Root[]>
+  getActiveRoot(): Promise<Root | null>
+  setActiveRoot(rootPath: string): Promise<void>
+  scanLibrary(rootPath: string): Promise<ScanResult>
+  cancelScan(): Promise<void>
+  onScanProgress(callback: (progress: ScanProgress) => void): () => void
+
+  listSongs(filter: SongFilter): Promise<Song[]>
+  updateSong(songId: number, patch: SongPatch): Promise<Song>
+  getStats(rootPath: string | null): Promise<LibraryStats>
+  revealSong(songId: number): Promise<void>
+
+  listArtists(rootPath: string | null): Promise<ArtistWithCount[]>
+  updateArtist(artistId: number, patch: ArtistPatch): Promise<ArtistWithCount>
+
+  listPlaylists(): Promise<Playlist[]>
+  createPlaylist(name: string): Promise<Playlist>
+  renamePlaylist(playlistId: number, name: string): Promise<Playlist>
+  deletePlaylist(playlistId: number): Promise<void>
+  listPlaylistSongs(playlistId: number): Promise<Song[]>
+  addSongToPlaylist(playlistId: number, songId: number): Promise<void>
+  removeSongFromPlaylist(playlistId: number, songId: number): Promise<void>
+  reorderPlaylist(playlistId: number, songIds: number[]): Promise<void>
+  getSongPlaylists(songId: number): Promise<number[]>
+
+  updateTrayState(state: TrayState): Promise<void>
+  onTrayCommand(callback: (command: TrayCommand) => void): () => void
+
+  getAppInfo(): Promise<AppInfo>
+}
