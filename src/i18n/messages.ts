@@ -163,6 +163,10 @@ export const EN: Record<string, string> = {
   Personalizado: 'Custom',
   'Ajusta la respuesta en frecuencia. Los cambios se aplican en tiempo real y se guardan automáticamente.':
     'Adjust frequency response. Changes apply in real-time and are saved automatically.',
+  'Visualizador de ritmo': 'Rhythm visualizer',
+  'Activar visualizador de ritmo': 'Enable rhythm visualizer',
+  'Desactivar visualizador de ritmo': 'Disable rhythm visualizer',
+  'Muestra l?neas del ritmo de la canci?n mientras se reproduce.': 'Shows rhythm lines from the song while it plays.',
 
   /* ---------------------------- Menú contextual --------------------------- */
   'Acciones para {title}': 'Actions for {title}',
@@ -503,6 +507,10 @@ export const PT: Record<string, string> = {
   Personalizado: 'Personalizado',
   'Ajusta la respuesta en frecuencia. Los cambios se aplican en tiempo real y se guardan automáticamente.':
     'Ajuste a resposta de frequência. As alterações são aplicadas em tempo real e salvas automaticamente.',
+  'Visualizador de ritmo': 'Visualizador de ritmo',
+  'Activar visualizador de ritmo': 'Ativar visualizador de ritmo',
+  'Desactivar visualizador de ritmo': 'Desativar visualizador de ritmo',
+  'Muestra l?neas del ritmo de la canci?n mientras se reproduce.': 'Mostra linhas do ritmo da m?sica enquanto ela toca.',
 
   /* ---------------------------- Menú contextual --------------------------- */
   'Acciones para {title}': 'Ações para {title}',

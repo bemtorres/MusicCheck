@@ -15,6 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
+import { WebSocket } from 'ws'
 
 const rootDir = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
 const port = 9337

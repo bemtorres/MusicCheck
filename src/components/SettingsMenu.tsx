@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  Activity,
   Check,
   ChevronDown,
   Globe2,
@@ -24,6 +25,7 @@ import {
 import { LOCALES, useI18n } from '@/i18n'
 import { useLibrary } from '@/state/LibraryContext'
 import { Equalizer } from '@/components/Equalizer'
+import { getStoredRhythmEnabled, saveRhythmEnabled } from '@/lib/rhythm'
 
 const EFFECT_ICONS: Record<EffectsId, typeof Minus> = {
   none: Minus,
@@ -37,6 +39,7 @@ export function SettingsMenu() {
 
   const [theme, setTheme] = useState<ThemeId>(getStoredTheme)
   const [effects, setEffects] = useState<EffectsId>(getStoredEffects)
+  const [rhythmEnabled, setRhythmEnabled] = useState(getStoredRhythmEnabled)
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
@@ -44,6 +47,11 @@ export function SettingsMenu() {
     applyAppearance(theme, effects)
     saveAppearance(theme, effects)
   }, [theme, effects])
+
+  useEffect(() => {
+    saveRhythmEnabled(rhythmEnabled)
+    window.dispatchEvent(new CustomEvent('musiccheck-rhythm-change', { detail: rhythmEnabled }))
+  }, [rhythmEnabled])
 
   useEffect(() => {
     if (!isOpen) return
@@ -197,6 +205,29 @@ export function SettingsMenu() {
             <Equalizer compact />
             <p className="mt-2 text-[9px] leading-relaxed text-mist-600">
               {t('Ajusta la respuesta en frecuencia. Los cambios se aplican en tiempo real y se guardan automáticamente.')}
+            </p>
+          </div>
+
+          {/* Visualizador de ritmo */}
+          <div className="mt-3 border-t border-ink-700 pt-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="panel-label flex items-center gap-1.5">
+                <Activity className="size-3" />
+                {t('Visualizador de ritmo')}
+              </p>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={rhythmEnabled}
+                onClick={() => setRhythmEnabled((v) => !v)}
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${rhythmEnabled ? 'border-accent/50 bg-accent/30' : 'border-ink-600 bg-ink-800'}`}
+                title={rhythmEnabled ? t('Desactivar visualizador de ritmo') : t('Activar visualizador de ritmo')}
+              >
+                <span className={`inline-block size-3.5 rounded-full bg-white shadow transition-transform ${rhythmEnabled ? 'translate-x-4' : 'translate-x-0.5'}`} />
+              </button>
+            </div>
+            <p className="mt-2 text-[9px] leading-relaxed text-mist-600">
+              {t('Muestra l?neas del ritmo de la canci?n mientras se reproduce.')}
             </p>
           </div>
 

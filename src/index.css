@@ -536,62 +536,61 @@
 
   /* ------------------------------ Equalizer ------------------------------ */
 
-  /* Vertical slider for equalizer bands */
-  .slider-vertical {
-    writing-mode: bt-lr; /* Bottom to top */
-    -webkit-appearance: slider-vertical;
-    appearance: slider-vertical;
-  }
-
-  /* WebKit/Blink vertical slider styling */
-  .slider-vertical::-webkit-slider-runnable-track {
-    width: 4px;
-    background: var(--color-ink-600);
-    border-radius: 2px;
-  }
-
-  .slider-vertical::-webkit-slider-thumb {
+  /* Vertical slider for equalizer bands (cross-browser). */
+  .eq-range-vertical {
     -webkit-appearance: none;
     appearance: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
+    height: 18px;
+    background: transparent;
+    transform: rotate(-90deg);
+    transform-origin: center;
+    cursor: pointer;
+  }
+
+  .eq-range-vertical:focus-visible {
+    outline: 1px solid color-mix(in srgb, var(--color-accent) 60%, transparent);
+    outline-offset: 2px;
+    border-radius: 9999px;
+  }
+
+  .eq-range-vertical::-webkit-slider-runnable-track {
+    height: 4px;
+    background: var(--color-ink-600);
+    border-radius: 9999px;
+  }
+
+  .eq-range-vertical::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 9999px;
     background: var(--color-accent);
     border: 2px solid var(--color-ink-900);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-    cursor: pointer;
     transition: transform 0.1s ease, box-shadow 0.1s ease;
   }
 
-  .slider-vertical::-webkit-slider-thumb:hover {
-    transform: scale(1.15);
-    box-shadow: 0 0 8px var(--color-accent);
+  .eq-range-vertical::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent) 60%, transparent);
   }
 
-  .slider-vertical::-webkit-slider-thumb:active {
-    transform: scale(1.25);
-  }
-
-  /* Firefox vertical slider styling */
-  .slider-vertical::-moz-range-track {
-    width: 4px;
+  .eq-range-vertical::-moz-range-track {
+    height: 4px;
     background: var(--color-ink-600);
-    border-radius: 2px;
+    border-radius: 9999px;
     border: none;
   }
 
-  .slider-vertical::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
+  .eq-range-vertical::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
     background: var(--color-accent);
     border: 2px solid var(--color-ink-900);
-    cursor: pointer;
-    transition: transform 0.1s ease;
-  }
-
-  .slider-vertical::-moz-range-thumb:hover {
-    transform: scale(1.15);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
   }
 
   /* Checkbox accent color */

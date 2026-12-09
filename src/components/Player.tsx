@@ -18,6 +18,7 @@ import { useI18n } from '@/i18n'
 import { CoverArt } from '@/components/CoverArt'
 import { Equalizer, type EqualizerState } from '@/components/Equalizer'
 import { createEqualizerGraph, updateEqualizerGains, getStoredEqualizer } from '@/lib/equalizer'
+import { getStoredRhythmEnabled } from '@/lib/rhythm'
 
 function readInitialVolume(): number {
   const stored = window.localStorage.getItem('musiccheck.volume')
@@ -39,7 +40,9 @@ export function Player() {
   const audioContextRef = useRef<AudioContext | null>(null)
   const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null)
   const gainNodeRef = useRef<GainNode | null>(null)
-  const eqFiltersRef = useRef<BiquadFilterNode[] | null>(null)
+  const eqFiltersRef = useRef<BiquadFilterNode[]>([])
+  const analyserRef = useRef<AnalyserNode | null>(null)
+  const rhythmRafRef = useRef<number | null>(null)
   const audioGraphInitializedRef = useRef(false)
 
   const [isPlaying, setIsPlaying] = useState(false)
@@ -49,48 +52,82 @@ export function Player() {
   const [playbackError, setPlaybackError] = useState<string | null>(null)
   const [showEqualizer, setShowEqualizer] = useState(false)
   const [eqState, setEqState] = useState<EqualizerState>(getStoredEqualizer)
+  const [rhythmEnabled, setRhythmEnabled] = useState(getStoredRhythmEnabled)
+  const [rhythmBars, setRhythmBars] = useState<number[]>(() => Array(24).fill(0.08))
 
   const trackId = track?.id ?? null
   const trackPath = track?.file_path ?? null
   const trackMissing = track?.missing ?? false
 
-  // Inicializar AudioContext y grafo de audio
+  // Inicializar AudioContext y grafo de audio (una sola vez por elemento audio).
+  // IMPORTANTE: no recrear MediaElementSource para el mismo <audio>.
+  // Debe llamarse desde un gesto de usuario para que el AudioContext no quede suspendido
+  // (un AudioContext suspendido puede dejar el <audio> mudo y/o sin avanzar).
   const initializeAudioGraph = useCallback(() => {
-    if (audioGraphInitializedRef.current || !audioRef.current) return
+    if (audioGraphInitializedRef.current || !audioRef.current) return false
 
+    let audioContext: AudioContext | null = null
     try {
-      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)()
+      const AudioContextCtor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!AudioContextCtor) throw new Error('AudioContext unavailable')
+      audioContext = new AudioContextCtor()
       audioContextRef.current = audioContext
 
-      // Crear nodo de ganancia para control de volumen
       const gainNode = audioContext.createGain()
+      gainNode.gain.value = volume
       gainNodeRef.current = gainNode
 
-      // Conectar elemento de audio al AudioContext
       const sourceNode = audioContext.createMediaElementSource(audioRef.current)
       sourceNodeRef.current = sourceNode
 
-      // Crear ecualizador si está habilitado
+      const analyser = audioContext.createAnalyser()
+      analyser.fftSize = 64
+      analyser.smoothingTimeConstant = 0.82
+      analyserRef.current = analyser
+
+      // source -> (eq?) -> analyser -> gain -> destination
       if (eqState.enabled) {
         const { input, output, filters } = createEqualizerGraph(audioContext, eqState.gains)
         eqFiltersRef.current = filters
         sourceNode.connect(input)
-        output.connect(gainNode)
+        output.connect(analyser)
       } else {
-        sourceNode.connect(gainNode)
+        eqFiltersRef.current = []
+        sourceNode.connect(analyser)
       }
 
-      // Conectar a la salida de audio
+      analyser.connect(gainNode)
       gainNode.connect(audioContext.destination)
-      gainNode.gain.value = volume
 
       audioGraphInitializedRef.current = true
+
+      if (audioContext.state === 'suspended') {
+        void audioContext.resume().catch(() => {})
+      }
+      return true
     } catch (error) {
       console.warn('[Player] No se pudo inicializar Web Audio API:', error)
-      // Fallback: usar volumen nativo del elemento audio
-      if (audioRef.current) {
-        audioRef.current.volume = volume
+      // Si fall? despu?s de crear MediaElementSource, NO podemos volver al audio nativo:
+      // el elemento queda capturado. Intentamos al menos conectarlo al destino.
+      if (sourceNodeRef.current && audioContext) {
+        try {
+          try { sourceNodeRef.current.disconnect() } catch { /* noop */ }
+          sourceNodeRef.current.connect(audioContext.destination)
+          audioGraphInitializedRef.current = true
+          if (audioContext.state === 'suspended') {
+            void audioContext.resume().catch(() => {})
+          }
+          return true
+        } catch {
+          // sin rescate posible
+        }
       }
+      // Fallback total (no se cre? source): audio nativo.
+      audioGraphInitializedRef.current = false
+      if (audioRef.current) audioRef.current.volume = volume
+      return false
     }
   }, [eqState.enabled, eqState.gains, volume])
 
@@ -99,44 +136,133 @@ export function Player() {
     if (gainNodeRef.current) {
       gainNodeRef.current.gain.value = volume
     } else if (audioRef.current) {
-      // Fallback si no hay AudioContext
       audioRef.current.volume = volume
     }
     window.localStorage.setItem('musiccheck.volume', String(volume))
     if (volume > 0) previousVolumeRef.current = volume
   }, [volume])
 
-  // Actualizar ecualizador cuando cambia el estado
+  // Sincronizar ecualizador desde Ajustes/otras vistas
   useEffect(() => {
-    if (!eqFiltersRef.current || !audioContextRef.current) return
-
-    if (eqState.enabled && eqFiltersRef.current.length === 0) {
-      // Recrear grafo con ecualizador
-      if (sourceNodeRef.current && gainNodeRef.current) {
-        sourceNodeRef.current.disconnect()
-        gainNodeRef.current.disconnect()
-
-        const { input, output, filters } = createEqualizerGraph(audioContextRef.current, eqState.gains)
-        eqFiltersRef.current = filters
-        sourceNodeRef.current.connect(input)
-        output.connect(gainNodeRef.current)
-        gainNodeRef.current.connect(audioContextRef.current.destination)
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === 'musiccheck.equalizer' && event.newValue) {
+        try {
+          setEqState(JSON.parse(event.newValue) as EqualizerState)
+        } catch {
+          // ignorar
+        }
       }
-    } else if (!eqState.enabled && eqFiltersRef.current.length > 0) {
-      // Quitar ecualizador
-      if (sourceNodeRef.current && gainNodeRef.current) {
-        sourceNodeRef.current.disconnect()
-        gainNodeRef.current.disconnect()
-        eqFiltersRef.current.forEach((f) => f.disconnect())
-        eqFiltersRef.current = []
-        sourceNodeRef.current.connect(gainNodeRef.current)
-        gainNodeRef.current.connect(audioContextRef.current.destination)
-      }
-    } else if (eqState.enabled) {
-      // Actualizar ganancias existentes
-      updateEqualizerGains(eqFiltersRef.current, eqState.gains)
     }
+    const handleCustom = (event: Event) => {
+      const detail = (event as CustomEvent<EqualizerState>).detail
+      if (detail) setEqState(detail)
+    }
+    window.addEventListener('storage', handleStorage)
+    window.addEventListener('musiccheck-equalizer-change', handleCustom as EventListener)
+    return () => {
+      window.removeEventListener('storage', handleStorage)
+      window.removeEventListener('musiccheck-equalizer-change', handleCustom as EventListener)
+    }
+  }, [])
+
+  // Sincronizar visualizador de ritmo
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === 'musiccheck.rhythm') {
+        setRhythmEnabled(event.newValue === '1')
+      }
+    }
+    const handleCustom = (event: Event) => {
+      const detail = (event as CustomEvent<boolean>).detail
+      setRhythmEnabled(Boolean(detail))
+    }
+    window.addEventListener('storage', handleStorage)
+    window.addEventListener('musiccheck-rhythm-change', handleCustom as EventListener)
+    return () => {
+      window.removeEventListener('storage', handleStorage)
+      window.removeEventListener('musiccheck-rhythm-change', handleCustom as EventListener)
+    }
+  }, [])
+
+  // Actualizar ecualizador cuando cambia el estado (sin recrear source node)
+  useEffect(() => {
+    const audioContext = audioContextRef.current
+    const source = sourceNodeRef.current
+    const analyser = analyserRef.current
+    const gain = gainNodeRef.current
+    if (!audioContext || !source || !analyser || !gain) return
+
+    const hasFilters = eqFiltersRef.current.length > 0
+
+    const connectDirect = () => {
+      try { source.disconnect() } catch { /* noop */ }
+      try { analyser.disconnect() } catch { /* noop */ }
+      eqFiltersRef.current.forEach((f) => { try { f.disconnect() } catch { /* noop */ } })
+      eqFiltersRef.current = []
+      source.connect(analyser)
+      analyser.connect(gain)
+      // gain ya est? conectado al destination
+    }
+
+    if (!eqState.enabled) {
+      if (hasFilters) connectDirect()
+      return
+    }
+
+    if (!hasFilters) {
+      try { source.disconnect() } catch { /* noop */ }
+      try { analyser.disconnect() } catch { /* noop */ }
+      const { input, output, filters } = createEqualizerGraph(audioContext, eqState.gains)
+      eqFiltersRef.current = filters
+      source.connect(input)
+      output.connect(analyser)
+      analyser.connect(gain)
+      return
+    }
+
+    updateEqualizerGains(eqFiltersRef.current, eqState.gains)
   }, [eqState.enabled, eqState.gains])
+
+  // Visualizador de ritmo
+  useEffect(() => {
+    const stop = () => {
+      if (rhythmRafRef.current !== null) {
+        cancelAnimationFrame(rhythmRafRef.current)
+        rhythmRafRef.current = null
+      }
+      setRhythmBars(Array(24).fill(0.08))
+    }
+
+    if (!rhythmEnabled || !isPlaying || !analyserRef.current) {
+      stop()
+      return
+    }
+
+    const analyser = analyserRef.current
+    const data = new Uint8Array(analyser.frequencyBinCount)
+    const bars = 24
+
+    const tick = () => {
+      analyser.getByteFrequencyData(data)
+      const step = Math.max(1, Math.floor(data.length / bars))
+      const next: number[] = []
+      for (let i = 0; i < bars; i++) {
+        const start = i * step
+        const end = Math.min(data.length, start + step)
+        let sum = 0
+        for (let j = start; j < end; j++) sum += data[j] ?? 0
+        const avg = sum / Math.max(1, end - start)
+        // realce suave para que se vea vivo sin saturar
+        const v = Math.min(1, Math.pow(avg / 255, 0.75) * 1.15)
+        next.push(Math.max(0.06, v))
+      }
+      setRhythmBars(next)
+      rhythmRafRef.current = requestAnimationFrame(tick)
+    }
+
+    rhythmRafRef.current = requestAnimationFrame(tick)
+    return stop
+  }, [rhythmEnabled, isPlaying, trackId])
 
   // Manejar cambios de pista
   useEffect(() => {
@@ -147,27 +273,12 @@ export function Player() {
     const audio = audioRef.current
     if (!audio) return
 
-    // Pausar y resetear
+    // Pausar y resetear (NO destruir el grafo: MediaElementSource no se puede recrear).
     audio.pause()
     audio.currentTime = 0
     setIsPlaying(false)
     setCurrentTime(0)
     setPlaybackError(null)
-
-    // Limpiar grafo de audio anterior si existe
-    if (sourceNodeRef.current) {
-      sourceNodeRef.current.disconnect()
-      sourceNodeRef.current = null
-    }
-    if (gainNodeRef.current) {
-      gainNodeRef.current.disconnect()
-      gainNodeRef.current = null
-    }
-    if (eqFiltersRef.current) {
-      eqFiltersRef.current.forEach((f) => f.disconnect())
-      eqFiltersRef.current = null
-    }
-    audioGraphInitializedRef.current = false
 
     if (!trackId || !trackPath || trackMissing) {
       audio.removeAttribute('src')
@@ -182,45 +293,82 @@ export function Player() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trackId, trackPath, trackMissing])
 
-  // Inicializar grafo de audio cuando el elemento está listo
+  // Inicializar/reanudar grafo de audio cuando el elemento est? listo.
+  // No crear aqu? por defecto: se crea en gesto de reproducci?n para evitar
+  // AudioContext suspendido (audio mudo / progreso detenido).
   useEffect(() => {
     const audio = audioRef.current
     if (!audio) return
 
     const handleCanPlay = () => {
-      initializeAudioGraph()
-      audio.removeEventListener('canplay', handleCanPlay)
+      if (audioContextRef.current?.state === 'suspended') {
+        void audioContextRef.current.resume().catch(() => {})
+      }
     }
 
-    if (audio.readyState >= 2) { // HAVE_CURRENT_DATA
-      initializeAudioGraph()
-    } else {
-      audio.addEventListener('canplay', handleCanPlay)
-    }
-
+    audio.addEventListener('canplay', handleCanPlay)
     return () => audio.removeEventListener('canplay', handleCanPlay)
-  }, [initializeAudioGraph])
+  }, [])
 
-  // Resumir AudioContext si está suspendido (política de autoplay)
-  const resumeAudioContext = useCallback(async () => {
-    if (audioContextRef.current?.state === 'suspended') {
-      await audioContextRef.current.resume()
+
+  // Red de seguridad: si el AudioContext qued? suspendido, reanudar en cualquier gesto.
+  useEffect(() => {
+    const resume = () => {
+      const ctx = audioContextRef.current
+      if (ctx?.state === 'suspended') {
+        void ctx.resume().catch(() => {})
+      }
+    }
+    window.addEventListener('pointerdown', resume, true)
+    window.addEventListener('keydown', resume, true)
+    return () => {
+      window.removeEventListener('pointerdown', resume, true)
+      window.removeEventListener('keydown', resume, true)
     }
   }, [])
+  // Asegurar grafo + reanudar AudioContext (debe llamarse en gesto de usuario).
+  const ensureAudioGraph = useCallback(async () => {
+    if (!audioGraphInitializedRef.current) {
+      initializeAudioGraph()
+    }
+    const ctx = audioContextRef.current
+    if (ctx && ctx.state !== 'running') {
+      try {
+        await ctx.resume()
+      } catch {
+        // Si no se puede reanudar, no bloqueamos la reproducci?n;
+        // en el peor caso sonar? por el grafo cuando el contexto despierte.
+      }
+    }
+  }, [initializeAudioGraph])
 
   const togglePlay = useCallback(async () => {
     const audio = audioRef.current
     const current = trackRef.current
     if (!audio || !current || current.missing) return
 
-    await resumeAudioContext()
+    await ensureAudioGraph()
 
     if (audio.paused) {
-      void audio.play().catch((error) => setPlaybackError(errorMessage(error)))
+      setPlaybackError(null)
+
+      // Si hubo un error previo o el elemento no llegó a cargar metadatos,
+      // recargamos la fuente antes de reintentar. Esto evita quedar bloqueado
+      // después de cambiar rápidamente de pista o de reanudar el dispositivo.
+      if (!audio.currentSrc || audio.readyState === 0) {
+        audio.src = toMediaUrl(current.file_path)
+        audio.load()
+      }
+
+      try {
+        await audio.play()
+      } catch (error) {
+        setPlaybackError(errorMessage(error))
+      }
     } else {
       audio.pause()
     }
-  }, [resumeAudioContext])
+  }, [ensureAudioGraph])
 
   const goToOffset = useCallback(
     (offset: 1 | -1) => {
@@ -245,10 +393,16 @@ export function Player() {
     const audio = audioRef.current
     const current = trackRef.current
     if (!audio || !current || current.missing) return
-    void resumeAudioContext().then(() => {
-      audio.play().catch((error) => setPlaybackError(errorMessage(error)))
-    })
-  }, [playSignal, resumeAudioContext])
+    void (async () => {
+      await ensureAudioGraph()
+      setPlaybackError(null)
+      try {
+        await audio.play()
+      } catch (error) {
+        setPlaybackError(errorMessage(error))
+      }
+    })()
+  }, [playSignal, ensureAudioGraph])
 
   // Mantiene la bandeja del sistema sincronizada
   useEffect(() => {
@@ -326,7 +480,7 @@ export function Player() {
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0
   const progressMax = safeDuration || track?.duration_sec || 0
   const canPlay = Boolean(track) && !trackMissing
-  const disabledTransport = !canPlay || playbackError !== null
+  const disabledTransport = !canPlay
 
   return (
     <div className="shrink-0 border-t border-ink-700 bg-ink-900/95 px-4 py-3 backdrop-blur neon-panel">
@@ -477,6 +631,19 @@ export function Player() {
           </button>
         </div>
       </div>
+
+      {/* Visualizador de ritmo */}
+      {rhythmEnabled ? (
+        <div className="mt-2 flex h-8 items-end gap-[2px] rounded-md border border-ink-700/70 bg-ink-900/60 px-2 py-1" aria-hidden="true">
+          {rhythmBars.map((value, index) => (
+            <span
+              key={index}
+              className="w-1 rounded-full bg-accent/75"
+              style={{ height: `${Math.round(4 + value * 24)}px`, opacity: 0.35 + value * 0.65 }}
+            />
+          ))}
+        </div>
+      ) : null}
 
       <div className="mt-2 flex items-center gap-2.5">
         <span className="w-9 shrink-0 text-right text-[10px] tabular-nums text-mist-500">

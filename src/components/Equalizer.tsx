@@ -137,20 +137,22 @@ export function Equalizer({ onChange, compact = false }: EqualizerProps) {
           )}
         </div>
         {state.enabled && (
-          <div className="flex items-end gap-0.5 h-16 px-1 overflow-x-auto pb-1">
+          <div className="flex items-end gap-1 h-24 px-1 overflow-x-auto pb-1">
             {EQ_BANDS.map((freq) => (
               <div key={freq} className="flex flex-col items-center gap-1 flex-shrink-0 w-7">
-                <input
-                  type="range"
-                  min={EQ_GAIN_MIN}
-                  max={EQ_GAIN_MAX}
-                  step={1}
-                  value={state.gains[freq] ?? 0}
-                  onChange={(e) => setBandGain(freq, Number(e.target.value))}
-                  className="h-16 w-7 appearance-none slider-vertical accent-accent"
-                  style={{ transform: 'rotate(180deg)' }}
-                  aria-label={t('{freq} Hz', { freq: freq >= 1000 ? `${freq / 1000}k` : freq })}
-                />
+                <div className="flex h-16 w-7 items-center justify-center">
+                  <input
+                    type="range"
+                    min={EQ_GAIN_MIN}
+                    max={EQ_GAIN_MAX}
+                    step={1}
+                    value={state.gains[freq] ?? 0}
+                    onChange={(e) => setBandGain(freq, Number(e.target.value))}
+                    className="eq-range-vertical"
+                    style={{ width: 64 }}
+                    aria-label={t('{freq} Hz', { freq: freq >= 1000 ? `${freq / 1000}k` : freq })}
+                  />
+                </div>
                 <span className="text-[8px] text-mist-500">
                   {freq >= 1000 ? `${freq / 1000}k` : freq}
                 </span>
@@ -218,25 +220,28 @@ export function Equalizer({ onChange, compact = false }: EqualizerProps) {
       </div>
 
       {/* Controles de bandas */}
-      <div className="flex items-end gap-1 h-28 px-1 overflow-x-auto pb-2">
+      <div className="flex items-end gap-1 h-40 px-1 overflow-x-auto pb-2">
         {EQ_BANDS.map((freq) => (
           <div key={freq} className="flex flex-col items-center gap-1.5 flex-shrink-0 w-10">
-            <input
-              type="range"
-              min={EQ_GAIN_MIN}
-              max={EQ_GAIN_MAX}
-              step={1}
-              value={state.gains[freq] ?? 0}
-              onChange={(e) => setBandGain(freq, Number(e.target.value))}
-              className="h-28 w-10 appearance-none slider-vertical accent-accent"
-              style={{ transform: 'rotate(180deg)' }}
-              aria-label={t('{freq} Hz', { freq: freq >= 1000 ? `${freq / 1000}k` : freq })}
-            />
+            <div className="flex h-28 w-10 items-center justify-center">
+              <input
+                type="range"
+                min={EQ_GAIN_MIN}
+                max={EQ_GAIN_MAX}
+                step={1}
+                value={state.gains[freq] ?? 0}
+                onChange={(e) => setBandGain(freq, Number(e.target.value))}
+                className="eq-range-vertical"
+                style={{ width: 112 }}
+                aria-label={t('{freq} Hz', { freq: freq >= 1000 ? `${freq / 1000}k` : freq })}
+              />
+            </div>
             <span className="text-[10px] font-mono text-mist-400">
               {freq >= 1000 ? `${freq / 1000}k` : freq}
             </span>
             <span className="text-[9px] text-mist-500 tabular-nums">
-              {state.gains[freq] > 0 ? '+' : ''}{state.gains[freq] ?? 0}
+              {(state.gains[freq] ?? 0) > 0 ? '+' : ''}
+              {state.gains[freq] ?? 0}
             </span>
           </div>
         ))}
