@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import { protocol } from 'electron'
+import { protocol, session } from 'electron'
 import { getCoversDirectory, listRootPaths } from './db'
 
 const AUDIO_MIME_TYPES: Record<string, string> = {
@@ -140,7 +140,7 @@ async function buildFileResponse(
  * `media://cover/<nombre-de-archivo>`.
  */
 export function registerMediaProtocol(): void {
-  protocol.handle('media', async (request) => {
+  session.defaultSession.protocol.handle('media', async (request) => {
     try {
       const url = new URL(request.url)
 

@@ -1,332 +1,557 @@
 # MusicCheck
 
-Aplicación de escritorio para validar y gestionar el catálogo musical de un estudio.
-Pensada para escuchar temas, marcar su estado de producción, puntuarlos, guardar la letra,
-tomar notas y mantener una ficha de cada artista, todo en local y sin subir audio a internet.
-
-- **Stack:** Electron 45 · TypeScript · Vite 8 · React 19 · Tailwind CSS 4 · SQLite (`better-sqlite3`).
-- **Formatos:** `.mp3`, `.wav`, `.flac`, `.m4a`, `.ogg`.
-- **Carátulas:** extrae la portada embebida de cada archivo y la cachea en local.
-- **Bandeja:** al minimizar queda junto al reloj con el tema actual y controles de reproducción.
-- **Interfaz:** tres paneles con reproductor integrado, cinco temas, efectos neón e **internacionalización (ES/EN/PT)**.
-- **Almacenamiento:** SQLite en el perfil del usuario; audio y carátulas nunca salen del disco.
+Desktop app for reviewing and managing a music production catalog locally.  
+Scan a folder, listen to tracks, rate them, track production status, keep lyrics/notes, and organize songs into playlists — without uploading audio anywhere.
 
 ---
 
-## Puesta en marcha
+## English
 
-Requisitos: **Node.js 22.12 o superior** y npm.
+### Overview
+
+MusicCheck is an Electron desktop application for music studios and producers. It indexes local audio files into a SQLite catalog, preserves your evaluation work across rescans, and gives you a fast three-panel workflow for listening and decision-making.
+
+### Features
+
+- **Local library scanning**
+  - Recursive scan of a root folder.
+  - Supported formats: `.mp3`, `.wav`, `.flac`, `.m4a`, `.ogg`.
+  - Reads duration/bitrate/format metadata with `music-metadata`.
+  - Extracts embedded cover art (when available) and caches it locally.
+  - Detects moved files (fingerprint heuristic) and marks missing files without deleting your notes.
+
+- **Track review workflow**
+  - Status: `pending`, `approved`, `needs_work`, `rejected`.
+  - 1–5 star score.
+  - Production checklist (lyrics, vocals, beat, mix, master).
+  - Producer notes and lyrics editor.
+  - Artist profile fields (vocal range, genre, contact, notes).
+
+- **Playlists**
+  - Create, rename, and delete custom playlists.
+  - Add/remove songs from the inspector or from the song context menu.
+  - Manual ordering by drag & drop or move up/down controls.
+  - Playlist order is persisted in SQLite and used by previous/next playback.
+
+- **Playback**
+  - Built-in player with seek, previous/next, and volume.
+  - Secure local streaming through a custom `media://` protocol (supports HTTP Range).
+  - Files outside registered library roots are blocked.
+
+- **Desktop UX**
+  - Three-panel layout (library/sidebar, song browser, inspector).
+  - Search and filters by status/artist.
+  - Song context menu (right click): play, copy title/artist/path, reveal in file explorer, add to playlist.
+  - Embedded cover art shown in the browser/inspector/player.
+  - System tray controls (play/pause/next/previous/show).
+
+- **Appearance & language**
+  - Themes: Studio (dark), Light, Neon, Aurora, Sunset.
+  - Neon border effects: Soft, Breath, Rainbow.
+  - UI languages: Spanish, English, Portuguese.
+  - Appearance/language preferences are saved locally.
+
+- **LAN session (local network)**
+  - Start a local session to share playback over your LAN.
+  - Session info includes URL/QR/code (for local clients).
+
+- **Local-first & safe**
+  - Audio stays on disk.
+  - SQLite database stored in Electron `userData`.
+  - Strict Electron security defaults (`contextIsolation`, `sandbox`, no Node integration in renderer).
+
+### Tech Stack
+
+- **Desktop:** Electron
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, Lucide React
+- **Data/Media:** `better-sqlite3`, `music-metadata`
+- **LAN/server utilities:** Express, WebSocket (`ws`), Bonjour/mDNS, QR code
+
+### Requirements
+
+- **Node.js 22.12+** (recommended: Node 22)
+- npm
+
+### Getting Started
+
+Install dependencies:
 
 ```bash
 npm install
-npm run dev        # Vite + Electron en modo desarrollo
 ```
 
-Para probar el build de producción sin empaquetar:
+Run in development (Vite + Electron):
+
+```bash
+npm run dev
+```
+
+Build production bundles:
 
 ```bash
 npm run build
+```
+
+Run the built app with Electron:
+
+```bash
 npm start
 ```
 
-Para generar instaladores:
+Create installers:
 
 ```bash
-npm run dist:win   # NSIS (.exe)
-npm run dist:mac   # DMG
-npm run dist:linux # AppImage + deb
+npm run dist:win
+npm run dist:mac
+npm run dist:linux
 ```
 
-> La primera vez, Electron descarga su binario desde npm. Si la red del estudio bloquea
-> esa descarga, ejecuta `node node_modules/electron/install.js` con acceso a internet.
+> On first install, Electron downloads its binary. If your network blocks it, run `node node_modules/electron/install.js` with internet access.
 
----
+#### Windows PowerShell note
 
-## Estructura
+If PowerShell blocks `npm.ps1`, use `npm.cmd` (or run from `cmd`). If you use a portable Node install, prepend it to `PATH` in the same shell session:
 
+```powershell
+$env:Path = "C:\path\to\node;" + $env:Path
+& npm.cmd run dev
 ```
+
+### Project Structure
+
+```text
 dj/
-├─ electron/                  # Main Process (Node + Electron)
-│  ├─ main.ts                 # ventana, ciclo de vida, seguridad, protocolo media://
-│  ├─ preload.ts              # contextBridge: única API expuesta al renderer
-│  ├─ ipc.ts                  # handlers IPC validados
-│  ├─ db.ts                   # SQLite, migración, artistas, canciones, stats
-│  ├─ scanner.ts              # recorrido recursivo, metadatos, sincronización
-│  ├─ media.ts                # streaming de audio local con Range y carátulas
-│  ├─ tray.ts                 # bandeja del sistema: estado y controles
-│  └─ app-info.ts             # versión, plataforma y ruta de la base de datos
-├─ shared/                    # Contratos usados por Main, Preload y Renderer
-│  ├─ types.ts                # modelo de dominio
-│  ├─ ipc.ts                  # nombres de canales
-│  └─ api.ts                  # interfaz MusicCheckApi
+├─ electron/                  # Main process (Electron + Node)
+│  ├─ main.ts                 # App lifecycle, window, security, IPC wiring
+│  ├─ preload.ts              # contextBridge API (window.musiccheck)
+│  ├─ ipc.ts                  # Validated IPC handlers
+│  ├─ db.ts                   # SQLite schema/migrations/queries
+│  ├─ scanner.ts              # Recursive scan, metadata, cover extraction, sync
+│  ├─ media.ts                # Secure media:// streaming (Range) + cached covers
+│  ├─ tray.ts                 # System tray menu/state
+│  ├─ server.ts               # LAN session server
+│  └─ app-info.ts             # App/version/db path info
+├─ shared/                    # Shared contracts (main/preload/renderer)
+│  ├─ api.ts                  # MusicCheckApi interface
+│  ├─ ipc.ts                  # IPC channel names
+│  ├─ types.ts                # Domain types
+│  └─ lan-protocol.ts         # LAN message/protocol types
 ├─ src/                       # Renderer (React)
-│  ├─ components/
-│  │  ├─ inspector/           # Evaluación, Letra, Artista
-│  │  ├─ Sidebar.tsx          # carpeta activa, filtros, artistas
-│  │  ├─ SongBrowser.tsx      # buscador + tabla de temas
-│  │  ├─ Player.tsx           # transporte y progreso
-│  │  ├─ Inspector.tsx        # pestañas del tema seleccionado
-│  │  ├─ ArtistDialog.tsx     # ficha completa del artista
-│  │  ├─ PlaylistDialog.tsx   # crear, renombrar y eliminar listas
-│  │  ├─ CoverArt.tsx         # carátula con marcador si no existe
-│  │  ├─ SongContextMenu.tsx  # acciones de fila y añadir a listas
-│  │  ├─ SettingsMenu.tsx     # ajustes del proyecto: tema, efectos, idioma
-│  │  └─ …                    # Stars, StatusBadge, Toasts, SaveIndicator
-│  ├─ hooks/                  # autoguardado con debounce, debounce de búsqueda
-│  ├─ i18n/                   # internacionalización (ES/EN/PT)
-│  ├─ lib/                    # formato, estados/checklist, URLs media://, temas
-│  ├─ state/LibraryContext.tsx# estado global y acciones
-│  ├─ types/global.d.ts       # tipado de window.musiccheck
-│  ├─ App.tsx
-│  ├─ main.tsx
-│  └─ index.css               # Tailwind 4 + tema
-├─ scripts/
-│  ├─ smoke.ts                # prueba del núcleo (SQLite + escáner)
-│  ├─ smoke.vite.config.mjs
-│  └─ e2e.mjs                 # prueba real de la app vía CDP
-├─ index.html                 # CSP y entrada de Vite
+│  ├─ components/             # UI (sidebar, browser, player, inspector, menus...)
+│  ├─ components/inspector/   # Evaluation/Lyrics/Artist tabs
+│  ├─ hooks/                  # Debounce/autosave helpers
+│  ├─ i18n/                   # Locale core + translations (es/en/pt)
+│  ├─ lib/                    # Formatting, status, media URLs, theme/equalizer
+│  ├─ state/LibraryContext.tsx# Global app state/actions
+│  ├─ main.tsx / App.tsx / index.css
+│  └─ types/global.d.ts       # window.musiccheck typing
+├─ scripts/                   # smoke/e2e test scripts
+├─ index.html
 ├─ vite.config.mts
-├─ tsconfig.json
 └─ package.json
 ```
 
+### How It Works
+
+#### Scanning & sync
+
+1. The user picks a root folder from the desktop dialog (main process).
+2. The scanner walks subfolders iteratively and indexes supported audio files.
+3. For each file, MusicCheck reads metadata and computes a lightweight fingerprint (size + first/last chunks).
+4. Sync rules:
+   - **Same path:** refresh technical metadata, keep review data (status, score, checklist, lyrics, notes).
+   - **Same fingerprint/name and old path disappeared:** treat as moved (update path, keep review data).
+   - **New file:** insert as `pending`.
+   - **Missing file:** mark as `missing` (never delete the record).
+
+Scan progress is reported to the UI, scans can be cancelled, and missing-file consolidation is skipped on cancellation.
+
+#### Data model (SQLite)
+
+SQLite is created/migrated automatically (`user_version` migrations).
+
+- `artists`: artist profile and notes
+- `songs`: file metadata + review fields + checklist + cover path + missing/fingerprint
+- `roots`: registered library folders
+- `playlists` / `playlist_items`: custom playlists and persisted order (`position`)
+- `settings`: app settings (e.g. active root)
+
+Main review fields:
+- Status: `pending | approved | needs_work | rejected`
+- Score: `1..5` or `null`
+- Checklist: `lyrics_ok`, `vocals_ok`, `beat_ok`, `mix_ok`, `master_ok`
+
+#### Secure media playback
+
+Audio is served through a custom Electron protocol (`media://`):
+
+- Registered before `app.whenReady()`.
+- Only serves supported audio files inside registered roots.
+- Supports byte ranges (`Range`) for seeking.
+- Blocks path traversal / outside-root access.
+- Cached cover images are served from the app's `userData/covers` directory via `media://cover/...`.
+
+This avoids loading local files directly via `file://` in the renderer.
+
+#### Covers
+
+- During scan, MusicCheck reads embedded artwork (when present).
+- Covers are cached in `userData/covers`.
+- The UI shows covers in the player/inspector/browser with a fallback icon when no image exists.
+
+#### Playlists
+
+- Playlists are global (not tied to a single root).
+- A song can belong to multiple playlists.
+- Reordering updates persisted positions immediately.
+- Removing a playlist does not delete songs or review data.
+
+#### Appearance, language, and settings
+
+- Theme and neon effect selections are applied instantly and saved locally.
+- Language can be switched from the settings menu (ES/EN/PT).
+- Equalizer settings are available from the settings UI and persisted locally.
+
+#### Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Space` | Play / pause |
+| `Ctrl + ← / →` | Previous / next track |
+| `Enter` | Play selected row |
+| `Double click` | Play row |
+
+### Security
+
+- Renderer isolation: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`.
+- The renderer only accesses a typed preload API (`window.musiccheck`).
+- IPC handlers validate input.
+- Navigation/window opening is restricted; external `http(s)` links open in the system browser.
+- CSP is defined in `index.html`.
+- Media protocol blocks unsupported files and paths outside registered roots.
+
+### Data Location
+
+The SQLite database is stored in Electron `userData`:
+
+- **Windows:** `%APPDATA%\MusicCheck\musiccheck.db`
+- **macOS:** `~/Library/Application Support/MusicCheck/musiccheck.db`
+- **Linux:** `~/.config/MusicCheck/musiccheck.db`
+
+Cached covers are stored under the same app data directory (`covers/`).
+
+You can override the user data directory with `MUSICCHECK_USER_DATA` (useful for tests/dev isolation).
+
+### Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start development (Vite + Electron). |
+| `npm run start` | Run the built app with Electron. |
+| `npm run typecheck` | TypeScript checks (`tsc --noEmit`). |
+| `npm run build` | Typecheck + build renderer/main/preload. |
+| `npm run smoke` | Smoke test for core DB/scanner (and playlist core flows). |
+| `npm run test:e2e` | End-to-end test via CDP (build + launch + UI checks). |
+| `npm run dist` | Build and package for the current platform. |
+| `npm run dist:win` | Build Windows installer (NSIS). |
+| `npm run dist:mac` | Build macOS package. |
+| `npm run dist:linux` | Build Linux packages. |
+
+For E2E against a packaged executable:
+
+```powershell
+$env:MUSICCHECK_EXE="C:\path\to\MusicCheck.exe"
+npm run test:e2e
+```
+
+### Notes / Known Limitations
+
+- `better-sqlite3` runs in the main process (renderer has no SQL access).
+- Search uses SQLite `LIKE` (accent-insensitive matching is limited).
+- File-move detection uses a lightweight fingerprint heuristic (fast, but not cryptographic identity).
+- Cancelled scans intentionally do not consolidate missing-file state.
+- Some features may still be evolving (LAN session/client UX and packaging details).
+
+### Troubleshooting
+
+- **`npm run dev` / `npm run start` fails to build**: run `npm run typecheck` to see the exact error.
+- **Electron binary download blocked**: run `node node_modules/electron/install.js` manually when you have network access.
+- **Port 5173 in use**: Vite is configured with `strictPort: true`; stop the other process or change the port.
+- **Windows PowerShell script policy**: use `npm.cmd` instead of `npm`.
+
 ---
 
-## Cómo funciona
+## Español
 
-### Escaneo y sincronización
+### Resumen
 
-1. El usuario elige una carpeta con `dialog.showOpenDialog` desde el Main.
-2. El escáner recorre subcarpetas de forma iterativa, ignora carpetas ocultas,
-   `node_modules`, papelera, etc., y acepta solo las extensiones soportadas.
-3. Para cada archivo se calcula una **huella** SHA-1 barata (tamaño + primeros y
-   últimos 128 KiB) y se leen metadatos con `music-metadata`.
-4. La sincronización aplica estas reglas:
+MusicCheck es una aplicación de escritorio para revisar y gestionar un catálogo musical de forma local.  
+Escanea una carpeta, reproduce temas, puntúalos, controla su estado de producción, guarda letras/notas y organiza canciones en listas, sin subir audio a internet.
 
-| Situación | Resultado |
-| --- | --- |
-| Misma ruta | Se refrescan duración, bitrate, formato y huella. **Se conservan estado, puntaje, checklist, letra y notas.** |
-| Huella + nombre iguales y la ruta anterior ya no existe | Se considera **movido**: se actualiza `file_path` sin perder evaluaciones. |
-| Archivo nuevo | Se inserta como `pending`, sin puntaje y con checklist vacío. |
-| Archivo que ya no está | Se marca `missing = 1`. **Nunca se borra la ficha.** |
+### Funciones
 
-El escaneo emite progreso al renderer (`discovering` → `analyzing` → `finalizing` → `done`),
-se puede cancelar y no permite dos ejecuciones simultáneas. Si se cancela, no se marcan
-archivos como ausentes. Al volver a aparecer un archivo ausente, se reactiva la misma ficha.
+- **Escaneo local de biblioteca**
+  - Escaneo recursivo de una carpeta raíz.
+  - Formatos soportados: `.mp3`, `.wav`, `.flac`, `.m4a`, `.ogg`.
+  - Lee metadatos de duración/bitrate/formato con `music-metadata`.
+  - Extrae carátulas embebidas (si existen) y las guarda en caché local.
+  - Detecta archivos movidos (huella heurística) y marca ausentes sin borrar tus notas.
 
-### Modelo de datos
+- **Flujo de validación de temas**
+  - Estado: `pending`, `approved`, `needs_work`, `rejected`.
+  - Puntaje de 1 a 5 estrellas.
+  - Checklist de producción (letra, voces, beat, mezcla, máster).
+  - Notas del productor y editor de letra.
+  - Ficha de artista (rango vocal, género, contacto, notas).
 
-SQLite se inicializa automáticamente con migración por `user_version`.
+- **Listas de reproducción propias**
+  - Crear, renombrar y eliminar listas.
+  - Añadir/quitar canciones desde el inspector o desde el menú contextual.
+  - Orden manual con arrastrar y soltar o botones de subir/bajar.
+  - El orden se guarda en SQLite y también lo usa el reproductor (anterior/siguiente).
 
-- `artists`: `id`, `name` (único, sin distinguir mayúsculas), `vocal_range`, `genre`,
-  `contact_info`, `notes`, `created_at`.
-- `songs`: `id`, `artist_id`, `title`, `file_path` (único), `file_name`, `duration_sec`,
-  `bitrate_kbps`, `format`, `status`, `score` (1–5), `lyrics`, `producer_notes`,
-  `checklist_json`, `cover_path`, `missing`, `fingerprint`, `created_at`, `updated_at`.
-- `roots`: carpetas registradas y fecha del último escaneo.
-- `playlists`: listas propias con nombre único y fechas.
-- `playlist_items`: relación ordenada entre listas y canciones (`position`), con
-  `ON DELETE CASCADE`. El orden se compacta a `0..n-1` al quitar un tema.
-- `settings`: preferencias, como la carpeta activa.
+- **Reproducción**
+  - Reproductor integrado con progreso, anterior/siguiente y volumen.
+  - Streaming local seguro mediante protocolo `media://` (soporta `Range` para seek).
+  - Bloquea archivos fuera de las carpetas raíz registradas.
 
-Estados: `pending`, `approved`, `needs_work`, `rejected`.
-Checklist: `lyrics_ok`, `vocals_ok`, `beat_ok`, `mix_ok`, `master_ok`.
+- **Experiencia de escritorio**
+  - Interfaz de 3 paneles (lateral, listado, inspector).
+  - Búsqueda y filtros por estado/artista.
+  - Menú contextual en canciones (clic derecho): reproducir, copiar título/artista/ruta, mostrar en carpeta, añadir a lista.
+  - Carátulas visibles en listado/inspector/reproductor.
+  - Controles en bandeja del sistema (reproducir/pausar/siguiente/anterior/mostrar).
 
-### Carátulas
+- **Apariencia e idioma**
+  - Temas: Estudio (oscuro), Claro, Neón, Aurora, Atardecer.
+  - Efectos de borde neón: Suave, Respiración, Arcoíris.
+  - Idiomas de interfaz: Español, Inglés, Portugués.
+  - La apariencia y el idioma se guardan localmente.
 
-Al escanear, MusicCheck lee la portada embebida en los metadatos del archivo y la guarda
-en `userData/covers` con un nombre estable (hash SHA-1 de la imagen). Así un mismo álbum
-comparte un solo archivo aunque tenga muchos temas, y los re-escaneos no duplican nada.
+- **Sesión en red (LAN)**
+  - Inicia una sesión local para compartir reproducción en tu red.
+  - Muestra información de sesión (URL/QR/código) para clientes locales.
 
-- La imagen se muestra en la tabla, en la cabecera del inspector y en el reproductor.
-- Si el tema no tiene portada (o la imagen ya no existe), aparece un icono musical.
-- `songs.cover_path` guarda la ruta del archivo cacheado; la base de datos no almacena
-  binarios de imagen.
-- Las carátulas se sirven con `media://cover/<hash>.<ext>` y solo se permite leer la
-  carpeta de portadas del `userData`.
+- **Local y segura**
+  - El audio permanece en tu disco.
+  - Base de datos SQLite en `userData` de Electron.
+  - Seguridad por defecto de Electron (`contextIsolation`, `sandbox`, sin integración Node en renderer).
 
-### Menú contextual
+### Stack técnico
 
-Con clic derecho sobre un tema (o `Mayús+F10` con el teclado) se abre un menú con:
+- **Escritorio:** Electron
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, Lucide React
+- **Datos/Media:** `better-sqlite3`, `music-metadata`
+- **LAN/servidor:** Express, WebSocket (`ws`), Bonjour/mDNS, QR
 
-- **Reproducir** y **Mostrar en el explorador** (deshabilitados si el archivo falta).
-- **Copiar título**, **Copiar artista** y **Copiar ruta del archivo**.
-- **Añadir a lista:** muestra todas las listas existentes y marca las que ya contienen
-  el tema; al pulsar una se añade o se quita sin cerrar el menú.
+### Requisitos
 
-Al abrir el menú, el tema también queda seleccionado en el inspector.
+- **Node.js 22.12+** (recomendado: Node 22)
+- npm
 
-### Listas propias
+### Puesta en marcha
 
-Las listas permiten agrupar temas y definir **quién va primero**, independientemente del
-catálogo:
+Instalar dependencias:
 
-- Se crean, renombran y eliminan desde la sección **Listas** de la barra lateral.
-- Un tema se añade o quita desde la pestaña **Evaluación** del inspector, con un chip por lista.
-  También se puede crear una lista nueva ahí mismo.
-- Al abrir una lista, el panel central muestra solo sus temas en el orden guardado.
-- El orden se cambia **arrastrando filas** o con los botones **subir/bajar** (accesibles por teclado).
-  Cada cambio se persiste de inmediato en `playlist_items.position`.
-- El reproductor respeta el orden de la lista: anterior/siguiente y reproducción continua
-  siguen esa secuencia.
-- Las listas son globales (no dependen de la carpeta activa) y sobreviven a los re-escaneos.
-  Eliminar una lista no borra canciones ni evaluaciones.
+```bash
+npm install
+```
 
-### Apariencia: temas, efectos neón e idioma
+Modo desarrollo (Vite + Electron):
 
-El botón de **Ajustes** (engranaje) en la barra superior abre el menú de ajustes del proyecto,
-que agrupa **Tema**, **Efectos neón** e **Idioma**. La elección se guarda en `localStorage` y
-se aplica **antes del primer pintado** para evitar destellos. Se ha eliminado el indicador
-"SQLite local" de la barra superior.
+```bash
+npm run dev
+```
 
-Temas incluidos:
+Compilar build de producción:
 
-| Tema | Carácter |
-| --- | --- |
-| Estudio | Oscuro clásico, cian y grafito (por defecto). |
-| Claro | Luz de día para salas iluminadas. |
-| Neón | Cian y magenta sobre negro. |
-| Aurora | Verde jade y violeta frío. |
-| Atardecer | Ámbar cálido y rosa intenso. |
+```bash
+npm run build
+```
 
-Los temas no están cableados en los componentes: todos los colores salen de variables CSS
-(`--mc-*`) expuestas a Tailwind como `--color-*`. Cambiar `data-theme` en `<html>` reescribe
-la interfaz completa.
+Ejecutar la app compilada con Electron:
 
-Efectos de borde:
+```bash
+npm start
+```
 
-- **Suave:** sin animación.
-- **Respiración:** los paneles laten con un resplandor del color de acento.
-- **Arcoíris:** borde de neón animado (cian → violeta → magenta → rosa → ámbar → verde) y
-  título con brillo; el resplandor también respira.
+Generar instaladores:
 
-El efecto se aplica a paneles, reproductor y diálogos mediante la clase `.neon-panel`.
-Con `prefers-reduced-motion` las animaciones se desactivan automáticamente.
+```bash
+npm run dist:win
+npm run dist:mac
+npm run dist:linux
+```
 
-### Internacionalización (i18n)
+> La primera vez, Electron descarga su binario. Si la red lo bloquea, ejecuta `node node_modules/electron/install.js` con acceso a internet.
 
-La interfaz está disponible en **español, inglés y portugués**. El selector de idioma se
-encuentra en el menú **Ajustes del proyecto** (icono de engranaje en la barra superior).
+#### Nota para Windows PowerShell
 
-- El cambio de idioma es **instantáneo** y no requiere reiniciar la app.
-- La preferencia se guarda en `localStorage` y se aplica **antes del primer render** para
-  evitar parpadeos de texto.
-- `document.documentElement.lang` se actualiza al código BCP 47 correspondiente
-  (`es-ES`, `en-US`, `pt-BR`), lo que permite que `Intl.DateTimeFormat`,
-  `Intl.NumberFormat` y `Intl.RelativeTimeFormat` usen el locale correcto
-  automáticamente.
-- Las traducciones se almacenan en `src/i18n/messages.ts` usando el texto en español
-  como clave (fallback). No hay dependencias externas de i18n.
+Si PowerShell bloquea `npm.ps1`, usa `npm.cmd` (o ejecuta desde `cmd`). Si usas un Node portátil, agrega su ruta al `PATH` en la misma sesión:
 
-### Reproducción segura
+```powershell
+$env:Path = "C:\ruta\a\node;" + $env:Path
+& npm.cmd run dev
+```
 
-El audio se sirve mediante el scheme propio `media://local/<ruta-codificada>`:
+### Estructura del proyecto
 
-- El protocolo se registra como estándar/seguro **antes** de `app.whenReady()`.
-- Solo se permiten archivos de audio **dentro de una raíz registrada**.
-- Soporta `Range` (respuestas `206`) para hacer seek sin cargar el archivo completo.
-- Se rechazan extensiones no soportadas y rutas fuera de la biblioteca (`403`).
-- Chromium nunca recibe una URL `file://`, por lo que no aparece
-  `Not allowed to load local resource`.
+```text
+dj/
+├─ electron/                  # Proceso principal (Electron + Node)
+│  ├─ main.ts                 # Ciclo de vida, ventana, seguridad, IPC
+│  ├─ preload.ts              # API expuesta por contextBridge (window.musiccheck)
+│  ├─ ipc.ts                  # Handlers IPC con validación
+│  ├─ db.ts                   # Esquema/migraciones/consultas SQLite
+│  ├─ scanner.ts              # Escaneo recursivo, metadatos, carátulas, sincronización
+│  ├─ media.ts                # Streaming seguro media:// (Range) + carátulas cacheadas
+│  ├─ tray.ts                 # Bandeja del sistema
+│  ├─ server.ts               # Servidor de sesión LAN
+│  └─ app-info.ts             # Info de app/versión/ruta DB
+├─ shared/                    # Contratos compartidos (main/preload/renderer)
+│  ├─ api.ts                  # Interfaz MusicCheckApi
+│  ├─ ipc.ts                  # Canales IPC
+│  ├─ types.ts                # Tipos de dominio
+│  └─ lan-protocol.ts         # Tipos/protocolo LAN
+├─ src/                       # Renderer (React)
+│  ├─ components/             # UI (sidebar, listado, reproductor, inspector, menús...)
+│  ├─ components/inspector/   # Pestañas Evaluación/Letra/Artista
+│  ├─ hooks/                  # Debounce/autoguardado
+│  ├─ i18n/                   # Idiomas y traducciones (es/en/pt)
+│  ├─ lib/                    # Formato, estados, URLs media, tema/ecualizador
+│  ├─ state/LibraryContext.tsx# Estado global y acciones
+│  ├─ main.tsx / App.tsx / index.css
+│  └─ types/global.d.ts       # Tipado de window.musiccheck
+├─ scripts/                   # smoke/e2e
+├─ index.html
+├─ vite.config.mts
+└─ package.json
+```
 
-### Autoguardado
+### Cómo funciona
 
-Los cambios del inspector se agrupan con debounce (~650 ms) y se envían en un solo
-`UPDATE`. Al cambiar de pestaña, de tema o cerrar el inspector se intenta persistir lo
-pendiente. Si falla, la UI muestra el error y ofrece reintentar.
+#### Escaneo y sincronización
 
-### Bandeja del sistema
+1. El usuario selecciona una carpeta raíz desde el diálogo del sistema.
+2. El escáner recorre subcarpetas y detecta archivos de audio soportados.
+3. Para cada archivo lee metadatos y calcula una huella liviana (tamaño + bloques inicial/final).
+4. Reglas de sincronización:
+   - **Misma ruta:** actualiza metadatos técnicos y conserva la evaluación.
+   - **Misma huella/nombre y la ruta anterior desapareció:** se considera movido (conserva evaluación).
+   - **Archivo nuevo:** se inserta como `pending`.
+   - **Archivo ausente:** se marca como `missing` (no se borra el registro).
 
-Al **minimizar**, MusicCheck se oculta de la barra de tareas y deja un icono junto al reloj.
-La reproducción continúa y el menú del icono (clic derecho) muestra el tema actual y permite:
+El progreso se muestra en la UI, el escaneo se puede cancelar y, si se cancela, no se consolidan ausentes.
 
-- **Reproducir / Pausar** el tema en curso.
-- **Tema anterior** y **Tema siguiente** según el orden del catálogo o de la lista activa.
-- **Mostrar MusicCheck** (también con clic izquierdo en el icono) para volver a la ventana.
-- **Salir de MusicCheck** para cerrar la app por completo.
+#### Modelo de datos (SQLite)
 
-El renderer envía al Main el título, artista y estado de reproducción mediante
-`updateTrayState`, y el Main devuelve las órdenes con `onTrayCommand`. Todos los datos
-se validan en `ipc.ts`. Cerrar la ventana con la `X` sigue cerrando la aplicación.
+La base se crea/migra automáticamente (`user_version`).
 
-### Atajos
+- `artists`: ficha del artista
+- `songs`: metadatos + evaluación + checklist + carátula + missing/fingerprint
+- `roots`: carpetas raíz registradas
+- `playlists` / `playlist_items`: listas propias y orden persistido (`position`)
+- `settings`: configuración (ej. carpeta activa)
+
+Campos principales de evaluación:
+- Estado: `pending | approved | needs_work | rejected`
+- Puntaje: `1..5` o `null`
+- Checklist: `lyrics_ok`, `vocals_ok`, `beat_ok`, `mix_ok`, `master_ok`
+
+#### Reproducción segura
+
+El audio se sirve por un protocolo propio de Electron (`media://`):
+
+- Se registra antes de `app.whenReady()`.
+- Solo sirve audio soportado dentro de raíces registradas.
+- Soporta rangos de bytes (`Range`) para hacer seek.
+- Bloquea rutas fuera de la biblioteca.
+- Las carátulas cacheadas se sirven desde `userData/covers` con `media://cover/...`.
+
+Así se evita cargar archivos locales con `file://` en el renderer.
+
+#### Carátulas
+
+- Durante el escaneo, MusicCheck extrae la imagen embebida (si existe).
+- Las carátulas se guardan en caché en `userData/covers`.
+- La UI muestra la carátula en reproductor/inspector/listado, con icono de respaldo si no hay imagen.
+
+#### Listas propias
+
+- Las listas son globales (no dependen de una sola carpeta).
+- Una canción puede estar en varias listas.
+- Al reordenar, la posición se guarda inmediatamente.
+- Eliminar una lista no borra canciones ni evaluaciones.
+
+#### Apariencia, idioma y ajustes
+
+- Tema y efecto neón se aplican al instante y se guardan localmente.
+- El idioma se cambia desde el menú de ajustes (ES/EN/PT).
+- El ecualizador está disponible en ajustes y se persiste localmente.
+
+#### Atajos de teclado
 
 | Atajo | Acción |
 | --- | --- |
 | `Espacio` | Reproducir / pausar |
-| `Ctrl` + `←` / `→` | Tema anterior / siguiente |
-| `Enter` en una fila | Reproducir |
-| `Doble clic` en una fila | Reproducir |
-| `Clic derecho` / `Mayús+F10` | Menú de acciones del tema |
+| `Ctrl + ← / →` | Tema anterior / siguiente |
+| `Enter` | Reproducir fila seleccionada |
+| `Doble clic` | Reproducir fila |
 
----
+### Seguridad
 
-## Seguridad
+- Aislamiento del renderer: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`.
+- El renderer solo usa una API tipada de preload (`window.musiccheck`).
+- Los handlers IPC validan entradas.
+- Se restringe navegación/apertura de ventanas; enlaces `http(s)` externos se abren en el navegador del sistema.
+- CSP definida en `index.html`.
+- El protocolo multimedia bloquea formatos no soportados y rutas fuera de raíces registradas.
 
-- `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, `webSecurity: true`.
-- El renderer solo ve `window.musiccheck`, implementado en `preload.ts` sobre `ipcRenderer`.
-  No se exponen `require`, `process` ni APIs de Node.
-- Todos los handlers IPC validan tipos y rutas; `scan` impide ejecuciones concurrentes.
-- `will-navigate` bloquea navegar fuera del documento actual; las ventanas nuevas se deniegan
-  y los enlaces `http(s)` se abren en el navegador del sistema.
-- Permisos del navegador denegados por defecto, salvo escribir en el portapapeles.
-- CSP en `index.html`: sin `object-src`, `base-uri` limitado, `media-src` restringido a
-  `media:`/`blob:` y conexiones solo al propio origen y al servidor de desarrollo.
-- Instancia única de la app.
+### Ubicación de datos
 
-## Rendimiento y `better-sqlite3`
+La base SQLite se guarda en `userData` de Electron:
 
-`better-sqlite3@13` usa **Node-API**, por lo que sus binarios precompilados son compatibles
-con Node y Electron sin recompilar. Por eso:
+- **Windows:** `%APPDATA%\MusicCheck\musiccheck.db`
+- **macOS:** `~/Library/Application Support/MusicCheck/musiccheck.db`
+- **Linux:** `~/.config/MusicCheck/musiccheck.db`
 
-- `npmRebuild` está en `false` y no se ejecuta `electron-builder install-app-deps`.
-- No hace falta Python ni Visual Studio Build Tools para instalar.
-- El módulo nativo queda fuera del bundle de Vite (`external`) y se extrae del asar
-  mediante `asarUnpack`.
+Las carátulas cacheadas se guardan en la misma carpeta de datos de la app (`covers/`).
 
-Si en el futuro se actualiza a una versión sin prebuild para tu plataforma, sí necesitarás
-las herramientas de compilación del sistema y podrás reactivar la reconstrucción.
+Puedes sobrescribir la carpeta de datos con `MUSICCHECK_USER_DATA` (útil para pruebas o aislar entornos).
 
-## Dónde se guardan los datos
-
-La base de datos vive en el `userData` de Electron:
-
-- Windows: `%APPDATA%\MusicCheck\musiccheck.db`
-- macOS: `~/Library/Application Support/MusicCheck/musiccheck.db`
-- Linux: `~/.config/MusicCheck/musiccheck.db`
-
-Las carátulas cacheadas viven en la subcarpeta `covers` junto a la base de datos.
-
-Se puede sobreescribir la carpeta con la variable de entorno `MUSICCHECK_USER_DATA`
-(usada por las pruebas). Los archivos de audio no se copian ni se modifican.
-
----
-
-## Scripts
+### Scripts
 
 | Comando | Descripción |
 | --- | --- |
-| `npm run dev` | Desarrollo con HMR. |
-| `npm start` | Ejecuta el build ya compilado con Electron. |
-| `npm run typecheck` | TypeScript en modo estricto, sin emitir. |
-| `npm run build` | Typecheck + build de renderer, main y preload. |
-| `npm run smoke` | Genera WAVs, escanea, mueve y elimina archivos, y verifica que las evaluaciones sobreviven. También prueba listas: alta, orden manual, rechazo de órdenes inválidos, renombrado y borrado. |
-| `npm run test:e2e` | Arranca la app real con un `userData` temporal, la controla por CDP y valida IPC, `media://`, autoguardado, búsqueda, re-escaneo, portapapeles, listas propias con reordenación, **cambio de idioma (ES/EN/PT) con persistencia**, temas/efectos neón y layout. Guarda `scripts/artifacts/e2e.png`, `e2e-playlist.png` y `e2e-theme.png`. |
-| `npm run dist:win` | Instalador NSIS. |
+| `npm run dev` | Inicia desarrollo (Vite + Electron). |
+| `npm run start` | Ejecuta la app compilada con Electron. |
+| `npm run typecheck` | Verifica TypeScript (`tsc --noEmit`). |
+| `npm run build` | Typecheck + build de renderer/main/preload. |
+| `npm run smoke` | Prueba de humo del núcleo (DB/scanner y flujos de listas). |
+| `npm run test:e2e` | Prueba end-to-end por CDP (build + ejecución + validaciones UI). |
+| `npm run dist` | Empaqueta para la plataforma actual. |
+| `npm run dist:win` | Genera instalador Windows (NSIS). |
+| `npm run dist:mac` | Genera paquete macOS. |
+| `npm run dist:linux` | Genera paquetes Linux. |
 
-Las pruebas de humo y e2e no tocan tu catálogo real: usan carpetas temporales.
-Para ejecutar la prueba e2e contra una build empaquetada, define
-`MUSICCHECK_EXE` con la ruta al ejecutable (por ejemplo `release/win-unpacked/MusicCheck.exe`)
-antes de `npm run test:e2e`.
+Para E2E contra un ejecutable empaquetado:
 
-## Limitaciones conocidas
+```powershell
+$env:MUSICCHECK_EXE="C:\ruta\a\MusicCheck.exe"
+npm run test:e2e
+```
 
-- `better-sqlite3` se carga en el Main; el renderer no tiene acceso a SQL.
-- La búsqueda usa SQLite `LIKE`, por lo que la sensibilidad a mayúsculas es la de SQLite
-  (no normaliza acentos).
-- El fingerprint es una heurística de movimiento: tamaño + extremos. Un archivo distinto
-  con el mismo tamaño y los mismos extremos podría confundirse; es un compromiso para que
-  re-escanear catálogos grandes sea rápido.
-- Las carátulas que dejan de usarse permanecen en `userData/covers` como caché por hash;
-  no afectan a la reproducción ni al catálogo.
-- Al cancelar un escaneo no se consolidan los archivos ausentes (decisión intencional).
+### Notas / limitaciones conocidas
+
+- `better-sqlite3` corre en el proceso principal (el renderer no accede a SQL).
+- La búsqueda usa `LIKE` de SQLite (la coincidencia sin acentos es limitada).
+- La detección de archivos movidos usa una huella liviana (rápida, no criptográfica).
+- Si se cancela un escaneo, no se consolidan archivos ausentes (comportamiento intencional).
+- Algunas funciones pueden seguir evolucionando (sesión LAN / UX del cliente y detalles de empaquetado).
+
+### Solución de problemas
+
+- **`npm run dev` / `npm run start` falla al compilar**: ejecuta `npm run typecheck` para ver el error exacto.
+- **Electron no descarga su binario**: ejecuta `node node_modules/electron/install.js` manualmente cuando tengas conexión.
+- **Puerto 5173 ocupado**: Vite usa `strictPort: true`; cierra el otro proceso o cambia el puerto.
+- **PowerShell bloquea scripts npm**: usa `npm.cmd` en lugar de `npm`.

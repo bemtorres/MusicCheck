@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { SlidersHorizontal, Reset, Music, Zap } from 'lucide-react'
+import { SlidersHorizontal, RotateCcw, Music, Zap } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import {
   EQ_BANDS,
@@ -13,6 +13,9 @@ import {
   findMatchingPreset,
   getPreset,
 } from '@/lib/equalizer'
+
+// Re-export EqualizerState for consumers
+export type { EqualizerState }
 
 interface EqualizerProps {
   /** Callback cuando cambia el estado del ecualizador */
@@ -184,7 +187,7 @@ export function Equalizer({ onChange, compact = false }: EqualizerProps) {
             className="icon-button text-mist-400 hover:text-mist-100 disabled:opacity-40"
             title={t('Resetear a plano')}
           >
-            <Reset className="size-4" />
+            <RotateCcw className="size-4" />
           </button>
         </div>
       </div>

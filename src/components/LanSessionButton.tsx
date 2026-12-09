@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { Wifi, WifiOff } from 'lucide-react'
 import { LanSessionPanel } from '@/components/LanSession'
 
@@ -7,18 +7,16 @@ export function LanSessionButton() {
   const [sessionActive, setSessionActive] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    const checkSession = async () => {
-      try {
-        const info = await window.musiccheck.lanInfo()
-        setSessionActive(info !== null)
-      } catch {
-        setSessionActive(false)
-      }
-    }
-    checkSession()
-    const interval = setInterval(checkSession, 5000)
-    return () => clearInterval(interval)
+  // No auto-check on mount - user must explicitly start session
+  // sessionActive defaults to false (disconnected)
+
+  const handleSessionStart = useCallback(() => {
+    setSessionActive(true)
+    setIsOpen(false)
+  }, [])
+
+  const handleSessionStop = useCallback(() => {
+    setSessionActive(false)
   }, [])
 
   useEffect(() => {
@@ -39,7 +37,6 @@ export function LanSessionButton() {
 
   const toggle = () => {
     if (!sessionActive) {
-      // Quick check if there's an active root
       setIsOpen(true)
     } else {
       setIsOpen(!isOpen)
@@ -79,6 +76,8 @@ export function LanSessionButton() {
           <LanSessionPanel
             isOpen={true}
             onClose={() => setIsOpen(false)}
+            onStart={handleSessionStart}
+            onStop={handleSessionStop}
           />
         </div>
       )}

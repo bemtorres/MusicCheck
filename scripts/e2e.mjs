@@ -632,7 +632,7 @@ async function main() {
 
   // Mueve el primero hacia abajo con los controles accesibles de la fila.
   const movedDown = await evaluate(`(() => {
-    const button = document.querySelector('tbody tr button[title="Bajar"]')
+    const button = document.querySelector('tbody tr button[title="Bajar"], tbody tr button[title="Move down"], tbody tr button[title="Mover para baixo"]')
     button?.click()
     return Boolean(button)
   })()`)

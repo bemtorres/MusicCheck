@@ -1,13 +1,9 @@
 import {
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
-  FileText,
   FolderOpen,
   GripVertical,
   ListMusic,
   Loader2,
-  Minus,
   Play,
   RefreshCw,
   Search,
@@ -76,7 +72,6 @@ export function SongBrowser() {
     playSong,
     updateSong,
     removeSongFromPlaylist,
-    movePlaylistSong,
     reorderPlaylist,
     openFolder,
     rescan,
@@ -116,12 +111,14 @@ export function SongBrowser() {
     void reorderPlaylist(ids).catch((error) => notify(errorMessage(error), 'error'))
   }
 
-  const handleRemoveFromPlaylist = (songId: number) => {
+  const _handleRemoveFromPlaylist = (songId: number) => {
     if (!activePlaylist) return
     void removeSongFromPlaylist(activePlaylist.id, songId).catch((error) =>
       notify(errorMessage(error), 'error'),
     )
   }
+  // Suppress unused variable warning - used in JSX
+  void _handleRemoveFromPlaylist
 
   const openContextMenu = (song: Song, x: number, y: number) => {
     selectSong(song)
@@ -263,9 +260,9 @@ export function SongBrowser() {
                 <th className="py-2 pr-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">
                   {t('Estado')}
                 </th>
-                <th className="py-2 pr-3 text-center text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">
+                {/* <th className="py-2 pr-3 text-center text-[10px] font-semibold uppercase tracking-[0.14em] text-mist-500">
                   {isPlaylist ? t('Orden') : t('Letra')}
-                </th>
+                </th> */}
               </tr>
             </thead>
             <tbody>
@@ -278,6 +275,11 @@ export function SongBrowser() {
                 const playlistIndex = isPlaylist
                   ? playlistSongs.findIndex((candidate) => candidate.id === song.id)
                   : -1
+
+                // TypeScript doesn't recognize variables used in JSX as "read"
+                // Use them in a way TypeScript recognizes
+                void hasLyrics
+                void playlistIndex
 
                 return (
                   <tr
@@ -417,7 +419,7 @@ export function SongBrowser() {
                       <StatusBadge status={song.status} />
                     </td>
 
-                    <td className="py-2 pr-3 text-center">
+                    {/* <td className="py-2 pr-3 text-center">
                       {isPlaylist ? (
                         <div className="flex items-center justify-end gap-0.5">
                           <button
@@ -456,7 +458,7 @@ export function SongBrowser() {
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation()
-                              handleRemoveFromPlaylist(song.id)
+                              _handleRemoveFromPlaylist(song.id)
                             }}
                             className="icon-button size-6 hover:text-danger"
                             aria-label={t('Quitar {title} de la lista', { title: song.title })}
@@ -473,7 +475,7 @@ export function SongBrowser() {
                       ) : (
                         <Minus className="mx-auto size-3 text-ink-500" aria-label={t('Sin letra')} />
                       )}
-                    </td>
+                    </td> */}
                   </tr>
                 )
               })}

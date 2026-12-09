@@ -7,9 +7,11 @@ import type { LanSessionInfo } from '@/client/types'
 export interface LanSessionPanelProps {
   isOpen: boolean
   onClose: () => void
+  onStart?: () => void
+  onStop?: () => void
 }
 
-export function LanSessionPanel({ isOpen, onClose }: LanSessionPanelProps) {
+export function LanSessionPanel({ isOpen, onClose, onStart, onStop }: LanSessionPanelProps) {
   const { t } = useI18n()
   const { activeRoot, notify } = useLibrary()
 
@@ -54,6 +56,7 @@ export function LanSessionPanel({ isOpen, onClose }: LanSessionPanelProps) {
       const result = await window.musiccheck.lanStart()
       notify(t('Sesión iniciada en {url}', { url: result.url }), 'success')
       fetchInfo()
+      onStart?.()
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       setError(msg)
@@ -61,7 +64,7 @@ export function LanSessionPanel({ isOpen, onClose }: LanSessionPanelProps) {
     } finally {
       setStarting(false)
     }
-  }, [activeRoot, notify, t, fetchInfo])
+  }, [activeRoot, notify, t, fetchInfo, onStart])
 
   const handleStop = useCallback(async () => {
     setStopping(true)
@@ -69,13 +72,14 @@ export function LanSessionPanel({ isOpen, onClose }: LanSessionPanelProps) {
       await window.musiccheck.lanStop()
       notify(t('Sesión detenida'), 'info')
       setSessionInfo(null)
+      onStop?.()
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       notify(t('No se pudo detener: {error}', { error: msg }), 'error')
     } finally {
       setStopping(false)
     }
-  }, [notify])
+  }, [notify, onStop])
 
   const copyUrl = async () => {
     if (!sessionInfo?.url) return
