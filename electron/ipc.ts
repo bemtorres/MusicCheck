@@ -32,7 +32,7 @@ import {
 } from './db'
 import { scanLibrary } from './scanner'
 import { getAppInfo } from './app-info'
-import { updateTrayState } from './tray'
+import { updateTrayState, setTrayLocale } from './tray'
 
 let activeScanController: AbortController | null = null
 
@@ -262,6 +262,13 @@ export function registerIpcHandlers(): void {
       isPlaying: value.isPlaying === true,
       hasTrack: value.hasTrack === true,
     })
+  })
+
+  ipcMain.handle(IPC.setLocale, (_event, rawLocale: unknown) => {
+    if (typeof rawLocale !== 'string') return
+    const locale = rawLocale as 'es' | 'en' | 'pt'
+    if (!['es', 'en', 'pt'].includes(locale)) return
+    setTrayLocale(locale)
   })
 
   ipcMain.handle(IPC.appInfo, () => getAppInfo())

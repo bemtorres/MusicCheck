@@ -45,6 +45,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     setLocaleState(next)
     setCurrentLocale(next)
     saveLocale(next)
+    // Notifica al Main Process para actualizar el menú de la bandeja.
+    window.musiccheck.setLocale(next).catch(() => {
+      // La bandeja es opcional; un fallo no debe afectar a la UI.
+    })
   }, [])
 
   useEffect(() => {

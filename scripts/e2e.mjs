@@ -292,6 +292,10 @@ async function main() {
     'getAppInfo',
     'getSongPlaylists',
     'getStats',
+    'lanInfo',
+    'lanSetPlaylist',
+    'lanStart',
+    'lanStop',
     'listArtists',
     'listPlaylistSongs',
     'listPlaylists',
@@ -306,6 +310,7 @@ async function main() {
     'scanLibrary',
     'selectFolder',
     'setActiveRoot',
+    'setLocale',
     'updateArtist',
     'updateSong',
     'updateTrayState',
@@ -759,13 +764,29 @@ async function main() {
   })()`)
   assert.equal(choseEnglish, true, 'debe existir la opción English')
 
-  const englishState = await evaluate(`({
-    lang: document.documentElement.lang,
-    stored: window.localStorage.getItem('musiccheck.locale'),
-    translated: document.body.innerText.includes('Active folder'),
-    spanish: document.body.innerText.includes('Carpeta activa'),
-    snippet: document.body.innerText.slice(0, 300),
-  })`)
+  // Espera a que la UI se re-renderice con el nuevo idioma.
+  await waitFor(
+    `document.documentElement.lang === 'en-US'`,
+    'cambio de locale en documentElement',
+    10000,
+  )
+
+  await waitFor(
+    `document.body.innerText.includes('Appearance and language')`,
+    'traducción al inglés (menú ajustes)',
+    15000,
+  )
+
+  const englishState = await evaluate(`(() => {
+    const text = document.body.innerText
+    return {
+      lang: document.documentElement.lang,
+      stored: window.localStorage.getItem('musiccheck.locale'),
+      translated: text.includes('Appearance and language'),
+      spanish: text.includes('Carpeta activa'),
+      snippet: text.slice(0, 500),
+    }
+  })()`)
   assert.equal(englishState.lang, 'en-US', JSON.stringify(englishState))
   assert.equal(englishState.stored, 'en', JSON.stringify(englishState))
   assert.equal(englishState.translated, true, JSON.stringify(englishState))
@@ -778,7 +799,7 @@ async function main() {
   const persistedLocale = await evaluate(`({
     lang: document.documentElement.lang,
     stored: window.localStorage.getItem('musiccheck.locale'),
-    translated: document.body.innerText.includes('Active folder'),
+    translated: document.body.innerText.includes('Settings'),
   })`)
   assert.equal(persistedLocale.lang, 'en-US')
   assert.equal(persistedLocale.stored, 'en')
@@ -795,10 +816,16 @@ async function main() {
   })()`)
   assert.equal(chosePortuguese, true, 'debe existir la opción Português')
 
+  await waitFor(
+    `document.body.innerText.includes('Aparência e idioma')`,
+    'traducción al portugués',
+    15000,
+  )
+
   const portugueseState = await evaluate(`({
     lang: document.documentElement.lang,
     stored: window.localStorage.getItem('musiccheck.locale'),
-    translated: document.body.innerText.includes('Pasta ativa'),
+    translated: document.body.innerText.includes('Aparência e idioma'),
   })`)
   assert.equal(portugueseState.lang, 'pt-BR')
   assert.equal(portugueseState.stored, 'pt')
@@ -814,10 +841,16 @@ async function main() {
   })()`)
   assert.equal(choseSpanish, true, 'debe existir la opción Español')
 
+  await waitFor(
+    `document.body.innerText.includes('Apariencia e idioma')`,
+    'traducción al español',
+    15000,
+  )
+
   const spanishState = await evaluate(`({
     lang: document.documentElement.lang,
     stored: window.localStorage.getItem('musiccheck.locale'),
-    translated: document.body.innerText.includes('Carpeta activa'),
+    translated: document.body.innerText.includes('Apariencia e idioma'),
   })`)
   assert.equal(spanishState.lang, 'es-ES')
   assert.equal(spanishState.stored, 'es')

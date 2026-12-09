@@ -8,7 +8,7 @@ tomar notas y mantener una ficha de cada artista, todo en local y sin subir audi
 - **Formatos:** `.mp3`, `.wav`, `.flac`, `.m4a`, `.ogg`.
 - **Carátulas:** extrae la portada embebida de cada archivo y la cachea en local.
 - **Bandeja:** al minimizar queda junto al reloj con el tema actual y controles de reproducción.
-- **Interfaz:** tres paneles con reproductor integrado, cinco temas y efectos neón.
+- **Interfaz:** tres paneles con reproductor integrado, cinco temas, efectos neón e **internacionalización (ES/EN/PT)**.
 - **Almacenamiento:** SQLite en el perfil del usuario; audio y carátulas nunca salen del disco.
 
 ---
@@ -70,9 +70,10 @@ dj/
 │  │  ├─ PlaylistDialog.tsx   # crear, renombrar y eliminar listas
 │  │  ├─ CoverArt.tsx         # carátula con marcador si no existe
 │  │  ├─ SongContextMenu.tsx  # acciones de fila y añadir a listas
-│  │  ├─ ThemeMenu.tsx        # selector de tema y efectos neón
+│  │  ├─ SettingsMenu.tsx     # ajustes del proyecto: tema, efectos, idioma
 │  │  └─ …                    # Stars, StatusBadge, Toasts, SaveIndicator
 │  ├─ hooks/                  # autoguardado con debounce, debounce de búsqueda
+│  ├─ i18n/                   # internacionalización (ES/EN/PT)
 │  ├─ lib/                    # formato, estados/checklist, URLs media://, temas
 │  ├─ state/LibraryContext.tsx# estado global y acciones
 │  ├─ types/global.d.ts       # tipado de window.musiccheck
@@ -171,10 +172,12 @@ catálogo:
 - Las listas son globales (no dependen de la carpeta activa) y sobreviven a los re-escaneos.
   Eliminar una lista no borra canciones ni evaluaciones.
 
-### Apariencia: temas y efectos neón
+### Apariencia: temas, efectos neón e idioma
 
-El botón de **paleta** en la barra superior abre el selector de apariencia. La elección se
-guarda en `localStorage` y se aplica **antes del primer pintado** para evitar destellos.
+El botón de **Ajustes** (engranaje) en la barra superior abre el menú de ajustes del proyecto,
+que agrupa **Tema**, **Efectos neón** e **Idioma**. La elección se guarda en `localStorage` y
+se aplica **antes del primer pintado** para evitar destellos. Se ha eliminado el indicador
+"SQLite local" de la barra superior.
 
 Temas incluidos:
 
@@ -199,6 +202,21 @@ Efectos de borde:
 
 El efecto se aplica a paneles, reproductor y diálogos mediante la clase `.neon-panel`.
 Con `prefers-reduced-motion` las animaciones se desactivan automáticamente.
+
+### Internacionalización (i18n)
+
+La interfaz está disponible en **español, inglés y portugués**. El selector de idioma se
+encuentra en el menú **Ajustes del proyecto** (icono de engranaje en la barra superior).
+
+- El cambio de idioma es **instantáneo** y no requiere reiniciar la app.
+- La preferencia se guarda en `localStorage` y se aplica **antes del primer render** para
+  evitar parpadeos de texto.
+- `document.documentElement.lang` se actualiza al código BCP 47 correspondiente
+  (`es-ES`, `en-US`, `pt-BR`), lo que permite que `Intl.DateTimeFormat`,
+  `Intl.NumberFormat` y `Intl.RelativeTimeFormat` usen el locale correcto
+  automáticamente.
+- Las traducciones se almacenan en `src/i18n/messages.ts` usando el texto en español
+  como clave (fallback). No hay dependencias externas de i18n.
 
 ### Reproducción segura
 
@@ -293,7 +311,7 @@ Se puede sobreescribir la carpeta con la variable de entorno `MUSICCHECK_USER_DA
 | `npm run typecheck` | TypeScript en modo estricto, sin emitir. |
 | `npm run build` | Typecheck + build de renderer, main y preload. |
 | `npm run smoke` | Genera WAVs, escanea, mueve y elimina archivos, y verifica que las evaluaciones sobreviven. También prueba listas: alta, orden manual, rechazo de órdenes inválidos, renombrado y borrado. |
-| `npm run test:e2e` | Arranca la app real con un `userData` temporal, la controla por CDP y valida IPC, `media://`, autoguardado, búsqueda, re-escaneo, portapapeles, listas propias con reordenación, temas/efectos neón y layout. Guarda `scripts/artifacts/e2e.png`, `e2e-playlist.png` y `e2e-theme.png`. |
+| `npm run test:e2e` | Arranca la app real con un `userData` temporal, la controla por CDP y valida IPC, `media://`, autoguardado, búsqueda, re-escaneo, portapapeles, listas propias con reordenación, **cambio de idioma (ES/EN/PT) con persistencia**, temas/efectos neón y layout. Guarda `scripts/artifacts/e2e.png`, `e2e-playlist.png` y `e2e-theme.png`. |
 | `npm run dist:win` | Instalador NSIS. |
 
 Las pruebas de humo y e2e no tocan tu catálogo real: usan carpetas temporales.

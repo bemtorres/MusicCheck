@@ -164,6 +164,7 @@
 
   --animate-fade-in: fade-in 180ms ease-out;
   --animate-slide-up: slide-up 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-slide-down: slide-down 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes fade-in {
@@ -179,6 +180,17 @@
   from {
     opacity: 0;
     transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;
@@ -381,5 +393,211 @@
 
   .divider {
     @apply border-ink-700;
+  }
+
+  /* ------------------------------ LAN Session ------------------------------ */
+
+  .lan-session-panel {
+    @apply animate-slide-up;
+  }
+
+  .lan-session-header {
+    @apply flex items-start justify-between gap-4 p-4 border-b border-ink-700;
+  }
+
+  .lan-session-title-row {
+    @apply flex items-start gap-3 flex-1;
+  }
+
+  .lan-session-icon {
+    @apply shrink-0 mt-0.5;
+  }
+
+  .lan-wifi-active {
+    @apply text-accent;
+  }
+
+  .lan-wifi-inactive {
+    @apply text-mist-500;
+  }
+
+  .lan-session-title {
+    @apply text-[13px] font-semibold text-mist-100;
+  }
+
+  .lan-session-subtitle {
+    @apply text-[11px] text-mist-500 mt-0.5;
+  }
+
+  .lan-session-close {
+    @apply shrink-0 size-8 rounded-lg text-mist-400 hover:bg-ink-700 hover:text-mist-100 transition;
+  }
+
+  .lan-session-error {
+    @apply flex items-center gap-2 p-3 rounded-lg border border-danger/30 bg-danger/10 text-danger text-[12px];
+  }
+
+  .lan-session-empty {
+    @apply flex flex-col items-center gap-4 p-6 text-center;
+  }
+
+  .lan-empty-icon {
+    @apply text-mist-500;
+  }
+
+  .lan-session-empty h4 {
+    @apply text-[14px] font-semibold text-mist-100;
+  }
+
+  .lan-session-empty p {
+    @apply text-[12px] text-mist-500 max-w-[240px];
+  }
+
+  .lan-btn-primary {
+    @apply inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-accent/90 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .lan-btn-lg {
+    @apply px-5 py-2.5 text-base;
+  }
+
+  .lan-spinner {
+    @apply animate-spin;
+  }
+
+  .lan-session-hint {
+    @apply flex items-center justify-center gap-1.5 text-[11px] text-warn mt-3;
+  }
+
+  .lan-session-active {
+    @apply space-y-4 p-4;
+  }
+
+  .lan-qr-section {
+    @apply text-center;
+  }
+
+  .lan-qr-section h4 {
+    @apply text-[12px] font-semibold uppercase tracking-[0.1em] text-mist-500 mb-3;
+  }
+
+  .lan-qr-container {
+    @apply inline-block;
+  }
+
+  .lan-qr-code {
+    @apply rounded-lg border border-ink-600 bg-white p-3 shadow-lg;
+  }
+
+  .lan-info-grid {
+    @apply space-y-3;
+  }
+
+  .lan-info-item {
+    @apply space-y-1.5;
+  }
+
+  .lan-info-item label {
+    @apply block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-mist-500;
+  }
+
+  .lan-info-value-row {
+    @apply flex items-center gap-2;
+  }
+
+  .lan-info-value {
+    @apply flex-1 truncate font-mono text-[12px] bg-ink-900 rounded px-2 py-1 text-mist-200;
+  }
+
+  .lan-info-code {
+    @apply font-mono text-[18px] font-bold tracking-[0.2em] text-accent bg-ink-900 rounded px-2 py-1 text-mist-100;
+  }
+
+  .lan-copy-btn {
+    @apply shrink-0 size-8 rounded-lg text-mist-400 hover:bg-ink-700 hover:text-mist-100 transition;
+  }
+
+  .lan-client-count {
+    @apply inline-flex items-center gap-1.5 text-[12px] text-mist-300;
+  }
+
+  .lan-btn-danger {
+    @apply inline-flex items-center gap-2 rounded-lg bg-danger px-4 py-2 text-sm font-semibold text-ink-950 transition hover:bg-danger/90 disabled:pointer-events-none disabled:opacity-50 w-full;
+  }
+
+  .lan-stop-btn {
+    @apply w-full;
+  }
+
+  /* LanSessionButton */
+  .lan-session-button {
+    @apply relative;
+  }
+
+  /* ------------------------------ Equalizer ------------------------------ */
+
+  /* Vertical slider for equalizer bands */
+  .slider-vertical {
+    writing-mode: bt-lr; /* Bottom to top */
+    -webkit-appearance: slider-vertical;
+    appearance: slider-vertical;
+  }
+
+  /* WebKit/Blink vertical slider styling */
+  .slider-vertical::-webkit-slider-runnable-track {
+    width: 4px;
+    background: var(--color-ink-600);
+    border-radius: 2px;
+  }
+
+  .slider-vertical::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    border: 2px solid var(--color-ink-900);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+  }
+
+  .slider-vertical::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+    box-shadow: 0 0 8px var(--color-accent);
+  }
+
+  .slider-vertical::-webkit-slider-thumb:active {
+    transform: scale(1.25);
+  }
+
+  /* Firefox vertical slider styling */
+  .slider-vertical::-moz-range-track {
+    width: 4px;
+    background: var(--color-ink-600);
+    border-radius: 2px;
+    border: none;
+  }
+
+  .slider-vertical::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    border: 2px solid var(--color-ink-900);
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+
+  .slider-vertical::-moz-range-thumb:hover {
+    transform: scale(1.15);
+  }
+
+  /* Checkbox accent color */
+  .checkbox-accent {
+    accent-color: var(--color-accent);
+    width: 16px;
+    height: 16px;
   }
 }

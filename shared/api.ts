@@ -48,5 +48,12 @@ export interface MusicCheckApi {
   updateTrayState(state: TrayState): Promise<void>
   onTrayCommand(callback: (command: TrayCommand) => void): () => void
 
+  setLocale(locale: 'es' | 'en' | 'pt'): Promise<void>
+
+  lanStart(): Promise<{ port: number; code: string; url: string }>
+  lanStop(): Promise<{ ok: boolean }>
+  lanInfo(): Promise<{ sessionId: string; code: string; url: string; qr: string; clients: number; playlist: number }>
+  lanSetPlaylist(songs: Song[]): Promise<{ ok: boolean }>
+
   getAppInfo(): Promise<AppInfo>
 }

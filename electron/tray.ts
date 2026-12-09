@@ -9,6 +9,48 @@ import {
 import { IPC } from '../shared/ipc'
 import type { TrayCommand, TrayState } from '../shared/types'
 
+type TrayLocale = 'es' | 'en' | 'pt'
+
+const TRAY_LABELS: Record<TrayLocale, {
+  noTrack: string
+  play: string
+  pause: string
+  previous: string
+  next: string
+  show: string
+  quit: string
+}> = {
+  es: {
+    noTrack: 'Sin pista seleccionada',
+    play: 'Reproducir',
+    pause: 'Pausar',
+    previous: 'Tema anterior',
+    next: 'Tema siguiente',
+    show: 'Mostrar MusicCheck',
+    quit: 'Salir de MusicCheck',
+  },
+  en: {
+    noTrack: 'No track selected',
+    play: 'Play',
+    pause: 'Pause',
+    previous: 'Previous track',
+    next: 'Next track',
+    show: 'Show MusicCheck',
+    quit: 'Quit MusicCheck',
+  },
+  pt: {
+    noTrack: 'Nenhuma faixa selecionada',
+    play: 'Reproduzir',
+    pause: 'Pausar',
+    previous: 'Faixa anterior',
+    next: 'Próxima faixa',
+    show: 'Mostrar MusicCheck',
+    quit: 'Sair do MusicCheck',
+  },
+}
+
+let trayLocale: TrayLocale = 'es'
+
 /**
  * Icono 32x32 (nota musical sobre disco oscuro) embebido para no depender de
  * archivos externos: el empaquetado ASAR no incluye una carpeta de recursos
@@ -47,8 +89,9 @@ function sendCommand(command: TrayCommand): void {
 }
 
 function nowPlayingLabel(): string {
-  if (!state.hasTrack) return 'Sin pista seleccionada'
-  const title = state.title?.trim() || 'Sin título'
+  const labels = TRAY_LABELS[trayLocale]
+  if (!state.hasTrack) return labels.noTrack
+  const title = state.title?.trim() || labels.noTrack
   const artist = state.artist?.trim()
   return truncate(artist ? `${title} — ${artist}` : title, 60)
 }
@@ -56,6 +99,7 @@ function nowPlayingLabel(): string {
 function refreshTray(): void {
   if (!tray) return
 
+  const labels = TRAY_LABELS[trayLocale]
   const label = nowPlayingLabel()
   tray.setToolTip(state.hasTrack ? `MusicCheck · ${label}` : 'MusicCheck')
 
@@ -63,24 +107,24 @@ function refreshTray(): void {
     { label, enabled: false },
     { type: 'separator' },
     {
-      label: state.isPlaying ? 'Pausar' : 'Reproducir',
+      label: state.isPlaying ? labels.pause : labels.play,
       enabled: state.hasTrack,
       click: () => sendCommand('play-pause'),
     },
     {
-      label: 'Tema anterior',
+      label: labels.previous,
       enabled: state.hasTrack,
       click: () => sendCommand('previous'),
     },
     {
-      label: 'Tema siguiente',
+      label: labels.next,
       enabled: state.hasTrack,
       click: () => sendCommand('next'),
     },
     { type: 'separator' },
-    { label: 'Mostrar MusicCheck', click: showWindow },
+    { label: labels.show, click: showWindow },
     { type: 'separator' },
-    { label: 'Salir de MusicCheck', click: () => app.quit() },
+    { label: labels.quit, click: () => app.quit() },
   ]
 
   tray.setContextMenu(Menu.buildFromTemplate(template))
@@ -126,6 +170,12 @@ export function createTray(windowGetter: () => BrowserWindow | null): boolean {
 /** Actualiza el tema actual y el estado de reproducción del menú. */
 export function updateTrayState(next: TrayState): void {
   state = next
+  refreshTray()
+}
+
+/** Cambia el idioma del menú de la bandeja. */
+export function setTrayLocale(locale: TrayLocale): void {
+  trayLocale = locale
   refreshTray()
 }
 

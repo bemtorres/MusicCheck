@@ -1,9 +1,12 @@
 import path from 'node:path'
-import { app, BrowserWindow, Menu, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, session, shell, ipcMain } from 'electron'
 import { closeDatabase, initDatabase } from './db'
 import { registerIpcHandlers } from './ipc'
 import { registerMediaProtocol, registerMediaScheme } from './media'
 import { createTray, destroyTray, isTrayAvailable } from './tray'
+import { createLanServer, getLanServer } from './server'
+import { listSongs, getActiveRoot } from './db'
+import type { Song } from '../shared/types'
 
 // Debe ejecutarse antes de que Electron esté listo.
 registerMediaScheme()
@@ -127,6 +130,30 @@ if (!gotSingleInstanceLock) {
     registerIpcHandlers()
     installSecurityPolicies()
 
+    // LAN Server
+    const lanServer = createLanServer()
+
+    ipcMain.handle('lan:start', async () => {
+      const activeRoot = await getActiveRoot()
+      const songs = activeRoot
+        ? await listSongs({ rootPath: activeRoot.path, status: 'all', artistId: null, search: '' })
+        : []
+      lanServer.refreshPlaylist(songs)
+      return lanServer.start()
+    })
+
+    ipcMain.handle('lan:stop', () => {
+      lanServer.stop()
+      return { ok: true }
+    })
+
+    ipcMain.handle('lan:info', () => lanServer.getSessionInfo())
+
+    ipcMain.handle('lan:set-playlist', (_e, songs: Song[]) => {
+      lanServer.refreshPlaylist(songs)
+      return { ok: true }
+    })
+
     if (process.platform === 'darwin') {
       Menu.setApplicationMenu(
         Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]),
@@ -148,6 +175,7 @@ if (!gotSingleInstanceLock) {
   })
 
   app.on('will-quit', () => {
+    getLanServer()?.stop()
     destroyTray()
     closeDatabase()
   })

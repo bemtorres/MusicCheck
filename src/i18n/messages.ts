@@ -149,6 +149,21 @@ export const EN: Record<string, string> = {
   'Activar sonido': 'Unmute',
   Volumen: 'Volume',
   'Progreso de la pista': 'Track progress',
+  Ecualizador: 'Equalizer',
+  'Ecualizador de 10 bandas': '10-band Equalizer',
+  Activar: 'Enable',
+  Preset: 'Preset',
+  Plano: 'Flat',
+  'Refuerzo de graves': 'Bass Boost',
+  'Refuerzo de agudos': 'Treble Boost',
+  Voz: 'Vocal',
+  Rock: 'Rock',
+  Electrónica: 'Electronic',
+  Clásica: 'Classical',
+  Pop: 'Pop',
+  Personalizado: 'Custom',
+  'Ajusta la respuesta en frecuencia. Los cambios se aplican en tiempo real y se guardan automáticamente.':
+    'Adjust frequency response. Changes apply in real-time and are saved automatically.',
 
   /* ---------------------------- Menú contextual --------------------------- */
   'Acciones para {title}': 'Actions for {title}',
@@ -474,6 +489,21 @@ export const PT: Record<string, string> = {
   'Activar sonido': 'Ativar som',
   Volumen: 'Volume',
   'Progreso de la pista': 'Progresso da faixa',
+  Ecualizador: 'Equalizador',
+  'Ecualizador de 10 bandas': 'Equalizador de 10 bandas',
+  Activar: 'Ativar',
+  Preset: 'Preset',
+  Plano: 'Plano',
+  'Refuerzo de graves': 'Reforço de graves',
+  'Refuerzo de agudos': 'Reforço de agudos',
+  Voz: 'Voz',
+  Rock: 'Rock',
+  Electrónica: 'Eletrônica',
+  Clásica: 'Clássica',
+  Pop: 'Pop',
+  Personalizado: 'Personalizado',
+  'Ajusta la respuesta en frecuencia. Los cambios se aplican en tiempo real y se guardan automáticamente.':
+    'Ajuste a resposta de frequência. As alterações são aplicadas em tempo real e salvas automaticamente.',
 
   /* ---------------------------- Menú contextual --------------------------- */
   'Acciones para {title}': 'Ações para {title}',

@@ -1,0 +1,989 @@
+/* ==========================================================================
+   MusicCheck LAN Client — Styles
+   ========================================================================== */
+
+:root {
+  --bg: #0f1115;
+  --bg-elevated: #151922;
+  --bg-card: #1a1e2a;
+  --border: #2a2f3e;
+  --border-bright: #3a3f4e;
+  --text: #e9ecf3;
+  --text-muted: #8b92a5;
+  --text-dim: #5a5f6e;
+  --accent: #22d3ee;
+  --accent-dim: #0891b2;
+  --accent-bg: rgba(34, 211, 238, 0.1);
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.1);
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 48px rgba(0, 0, 0, 0.5);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --transition: 150ms ease;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #root {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  touch-action: manipulation;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+input, select {
+  font: inherit;
+  color: inherit;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+}
+
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+input::placeholder {
+  color: var(--text-dim);
+}
+
+a { color: var(--accent); }
+
+/* Scrollbars */
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 3px; }
+*::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ==========================================================================
+   Layout
+   ========================================================================== */
+
+.lan-app {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: 1fr;
+  height: 100%;
+  max-width: 100vw;
+}
+
+/* Header */
+.lan-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.lan-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lan-host-name {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.lan-session-id {
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--bg);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-family: monospace;
+}
+
+.lan-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lan-header-btn {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  transition: color var(--transition), background var(--transition);
+}
+
+.lan-header-btn:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* Main */
+.lan-main {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+}
+
+/* Player Section */
+.lan-player-section {
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg) 100%);
+  border-bottom: 1px solid var(--border);
+}
+
+.lan-player {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.lan-player-error {
+  background: var(--danger-bg);
+  color: var(--danger);
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  text-align: center;
+  cursor: pointer;
+  animation: shake 400ms ease;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* Controls */
+.lan-player-controls {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.lan-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  transition: all var(--transition);
+}
+
+.lan-btn:hover {
+  color: var(--text);
+  background: var(--bg-card);
+  border-color: var(--border-bright);
+}
+
+.lan-btn:active {
+  transform: scale(0.95);
+}
+
+.lan-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.lan-btn-main {
+  width: 64px;
+  height: 64px;
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  box-shadow: 0 4px 20px rgba(34, 211, 238, 0.3);
+}
+
+.lan-btn-main:hover {
+  background: #06b6d4;
+  transform: scale(1.02);
+}
+
+/* Progress */
+.lan-progress-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 480px;
+}
+
+.lan-time {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+  text-align: center;
+}
+
+.lan-slider {
+  flex: 1;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--border);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.lan-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(34, 211, 238, 0.4);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.lan-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+  box-shadow: 0 4px 16px rgba(34, 211, 238, 0.6);
+}
+
+.lan-slider:focus-visible {
+  outline: none;
+}
+.lan-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--accent-bg), 0 2px 8px rgba(34, 211, 238, 0.4);
+}
+
+/* Volume */
+.lan-volume-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.lan-volume-slider-wrapper {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 8px;
+  padding: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%) translateY(4px);
+  transition: all var(--transition);
+}
+
+.lan-volume-container:hover .lan-volume-slider-wrapper,
+.lan-volume-container:focus-within .lan-volume-slider-wrapper {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+.lan-volume-slider {
+  width: 120px;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--border);
+  border-radius: 2px;
+  transform: rotate(-90deg) translateY(-60px);
+  transform-origin: center;
+  cursor: pointer;
+}
+
+.lan-volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+/* Playlist Section */
+.lan-playlist-section {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 16px 24px;
+}
+
+.lan-current-track {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.lan-current-track:hover {
+  background: var(--bg-card);
+  border-color: var(--border-bright);
+}
+
+.lan-current-cover {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--bg);
+}
+
+.lan-current-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lan-no-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--text-dim);
+}
+
+.lan-current-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.lan-current-title {
+  font-weight: 600;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lan-current-artist {
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.lan-current-progress {
+  margin-top: 6px;
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.lan-current-bar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width 100ms linear;
+}
+
+.lan-expand-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+}
+
+.lan-expand-btn:hover {
+  color: var(--text);
+  background: var(--bg-card);
+}
+
+/* Song List */
+.lan-song-list {
+  list-style: none;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lan-song-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.lan-song-item:hover {
+  background: var(--bg-elevated);
+}
+
+.lan-song-item.playing {
+  background: var(--accent-bg);
+}
+
+.lan-song-index {
+  width: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lan-track-number {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.lan-playing-indicator {
+  color: var(--accent);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.lan-paused-indicator {
+  color: var(--warning);
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.1); }
+}
+
+.lan-song-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.lan-song-title {
+  font-weight: 500;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lan-song-artist {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lan-song-duration {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+  text-align: right;
+}
+
+/* Chat Sidebar */
+.lan-chat-sidebar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 360px;
+  background: var(--bg-elevated);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  z-index: 20;
+  box-shadow: var(--shadow-lg);
+  animation: slideIn 200ms ease;
+}
+
+@keyframes slideIn {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.lan-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lan-chat-close {
+  padding: 6px;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+}
+
+.lan-chat-close:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.lan-chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lan-chat-empty {
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 14px;
+  margin-top: 40px;
+}
+
+.lan-chat-message {
+  display: flex;
+  flex-direction: column;
+  max-width: 85%;
+  align-self: flex-start;
+}
+
+.lan-chat-message.own {
+  align-self: flex-end;
+}
+
+.lan-chat-bubble {
+  padding: 10px 14px;
+  background: var(--bg-card);
+  border-radius: 18px;
+  border-bottom-left-radius: 4px;
+  box-shadow: var(--shadow);
+}
+
+.lan-chat-message.own .lan-chat-bubble {
+  background: var(--accent);
+  color: var(--bg);
+  border-radius: 18px;
+  border-bottom-right-radius: 4px;
+}
+
+.lan-chat-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+
+.lan-chat-user {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.lan-chat-message.own .lan-chat-user {
+  color: var(--bg);
+}
+
+.lan-chat-time {
+  color: var(--text-dim);
+}
+
+.lan-chat-message.own .lan-chat-time {
+  color: rgba(15, 17, 21, 0.6);
+}
+
+.lan-chat-text {
+  font-size: 14px;
+  line-height: 1.5;
+  word-wrap: break-word;
+}
+
+.lan-chat-input {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.lan-chat-input input {
+  flex: 1;
+  border-radius: 24px;
+  padding: 10px 16px;
+  font-size: 14px;
+}
+
+.lan-chat-input button {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+  transition: background var(--transition);
+}
+
+.lan-chat-input button:hover:not(:disabled) {
+  background: #06b6d4;
+}
+
+.lan-chat-input button:disabled {
+  opacity: 0.4;
+}
+
+/* Connection Screen */
+.lan-connection-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.lan-connection-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 32px 24px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+.lan-status-icon {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lan-pulse-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  animation: pulseRing 2s ease-out infinite;
+}
+
+.lan-pulse-ring.active {
+  animation: pulseRing 1.5s ease-out infinite;
+}
+
+@keyframes pulseRing {
+  0% { transform: scale(0.8); opacity: 0.6; }
+  100% { transform: scale(1.3); opacity: 0; }
+}
+
+.lan-wifi-connected { color: var(--success); }
+.lan-wifi-disconnected { color: var(--text-dim); }
+
+.lan-connection-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.lan-connection-desc {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
+
+/* QR Code */
+.lan-qr-container {
+  margin-bottom: 20px;
+}
+
+.lan-qr-code {
+  border-radius: 12px;
+  background: white;
+  padding: 12px;
+  box-shadow: var(--shadow);
+}
+
+.lan-qr-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* Code Display */
+.lan-code-display {
+  margin-bottom: 24px;
+  padding: 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.lan-code-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+
+.lan-code {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  font-family: monospace;
+  color: var(--accent);
+  background: var(--bg);
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  display: inline-block;
+}
+
+.lan-code-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* Manual Toggle */
+.lan-manual-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition);
+  margin-bottom: 12px;
+}
+
+.lan-manual-toggle:hover {
+  background: var(--accent-bg);
+}
+
+.lan-manual-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.lan-code-input {
+  text-align: center;
+  font-size: 28px;
+  letter-spacing: 0.4em;
+  font-weight: 700;
+  font-family: monospace;
+  padding: 16px;
+  border: 2px solid var(--border);
+}
+
+.lan-code-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.lan-btn-primary {
+  padding: 14px 24px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+  font-size: 15px;
+  border-radius: var(--radius);
+  transition: background var(--transition), transform var(--transition);
+}
+
+.lan-btn-primary:hover:not(:disabled) {
+  background: #06b6d4;
+  transform: translateY(-1px);
+}
+
+.lan-btn-primary:active {
+  transform: translateY(0);
+}
+
+.lan-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Error */
+.lan-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-radius: var(--radius);
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.lan-retry-btn {
+  margin-left: 8px;
+  padding: 4px 12px;
+  background: var(--danger);
+  color: white;
+  font-size: 12px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.lan-retry-btn:hover {
+  filter: brightness(1.1);
+}
+
+/* Connecting / Success */
+.lan-connecting, .lan-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.lan-spinner {
+  animation: spin 1s linear infinite;
+  color: var(--accent);
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.lan-success-icon { color: var(--success); }
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+
+@media (min-width: 768px) {
+  .lan-main {
+    grid-template-columns: 1fr 360px;
+    grid-template-rows: auto 1fr;
+  }
+
+  .lan-chat-sidebar {
+    position: static;
+    width: 360px;
+    max-width: none;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+  }
+
+  .lan-playlist-section {
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .lan-header {
+    padding: 10px 12px;
+  }
+
+  .lan-session-id { display: none; }
+
+  .lan-player-section { padding: 16px 12px; }
+
+  .lan-btn-main { width: 56px; height: 56px; }
+
+  .lan-code { font-size: 28px; letter-spacing: 0.2em; }
+}
+
+/* Safe area insets for notched devices */
+@supports (padding: max(0px)) {
+  .lan-app {
+    padding-left: max(0px, env(safe-area-inset-left));
+    padding-right: max(0px, env(safe-area-inset-right));
+    padding-bottom: max(0px, env(safe-area-inset-bottom));
+  }
+
+  .lan-header {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+}
+
+/* ==========================================================================
+   Reduced Motion
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   Print
+   ========================================================================== */
+
+@media print {
+  .lan-header, .lan-chat-sidebar, .lan-player-controls, .lan-volume-container {
+    display: none !important;
+  }
+}

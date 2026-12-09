@@ -17,8 +17,6 @@ export default defineConfig(({ command }) => ({
             outDir: 'dist-electron',
             sourcemap: command === 'serve',
             minify: false,
-            // Vite 8 usa Rolldown. `better-sqlite3` es un addon nativo: debe
-            // quedar fuera del bundle para conservar su resolución de prebuilds.
             rolldownOptions: {
               external: ['electron', 'better-sqlite3'],
             },
@@ -54,5 +52,11 @@ export default defineConfig(({ command }) => ({
     outDir: 'dist',
     emptyOutDir: true,
     target: 'chrome130',
+    // Main renderer input (root index.html)
+    rollupOptions: {
+      input: {
+        main: path.resolve(import.meta.dirname, 'index.html'),
+      },
+    },
   },
 }))

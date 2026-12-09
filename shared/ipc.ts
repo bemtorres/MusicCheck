@@ -31,6 +31,12 @@ export const IPC = {
 
   trayUpdate: 'tray:update',
   trayCommand: 'tray:command',
+  setLocale: 'app:set-locale',
+
+  lanStart: 'lan:start',
+  lanStop: 'lan:stop',
+  lanInfo: 'lan:info',
+  lanSetPlaylist: 'lan:set-playlist',
 
   appInfo: 'app:info',
 } as const

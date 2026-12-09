@@ -59,6 +59,13 @@ const api: MusicCheckApi = {
     }
   },
 
+  setLocale: (locale) => ipcRenderer.invoke(IPC.setLocale, locale),
+
+  lanStart: () => ipcRenderer.invoke(IPC.lanStart),
+  lanStop: () => ipcRenderer.invoke(IPC.lanStop),
+  lanInfo: () => ipcRenderer.invoke(IPC.lanInfo),
+  lanSetPlaylist: (songs) => ipcRenderer.invoke(IPC.lanSetPlaylist, songs),
+
   getAppInfo: () => ipcRenderer.invoke(IPC.appInfo),
 }
 

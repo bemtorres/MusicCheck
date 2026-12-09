@@ -3,6 +3,7 @@ import { formatCount } from '@/lib/format'
 import { useLibrary } from '@/state/LibraryContext'
 import { useI18n } from '@/i18n'
 import { SettingsMenu } from '@/components/SettingsMenu'
+import { LanSessionButton } from '@/components/LanSessionButton'
 
 export function TopBar() {
   const { activeRoot, isScanning, scanProgress, stats } = useLibrary()
@@ -60,6 +61,7 @@ export function TopBar() {
             </span>
           ) : null}
 
+          <LanSessionButton />
           <SettingsMenu />
         </div>
       </div>

@@ -7,6 +7,7 @@ import {
   Minus,
   Palette,
   Settings2,
+  SlidersHorizontal,
   Sparkles,
   Waves,
 } from 'lucide-react'
@@ -22,6 +23,7 @@ import {
 } from '@/lib/theme'
 import { LOCALES, useI18n } from '@/i18n'
 import { useLibrary } from '@/state/LibraryContext'
+import { Equalizer } from '@/components/Equalizer'
 
 const EFFECT_ICONS: Record<EffectsId, typeof Minus> = {
   none: Minus,
@@ -183,6 +185,20 @@ export function SettingsMenu() {
               'La apariencia se guarda en este equipo. Con «Arcoíris» los paneles y diálogos obtienen un borde de neón animado y un resplandor que respira.',
             )}
           </p>
+
+          {/* Ecualizador */}
+          <div className="mt-3 border-t border-ink-700 pt-3">
+            <div className="flex items-center justify-between">
+              <p className="panel-label flex items-center gap-1.5">
+                <SlidersHorizontal className="size-3" />
+                {t('Ecualizador')}
+              </p>
+            </div>
+            <Equalizer compact />
+            <p className="mt-2 text-[9px] leading-relaxed text-mist-600">
+              {t('Ajusta la respuesta en frecuencia. Los cambios se aplican en tiempo real y se guardan automáticamente.')}
+            </p>
+          </div>
 
           <div className="mt-3 border-t border-ink-700 pt-3">
             <div className="flex items-center justify-between">
