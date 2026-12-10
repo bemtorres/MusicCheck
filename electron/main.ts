@@ -9,6 +9,7 @@ import { listSongs, getActiveRoot } from './db'
 import { IPC } from '../shared/ipc'
 import type { LanHostState } from '../shared/lan-protocol'
 import type { Song } from '../shared/types'
+import { createAutomaticBackup } from './backup'
 
 // Debe ejecutarse antes de que Electron esté listo.
 registerMediaScheme()
@@ -19,8 +20,12 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
 const devServerUrl = process.env.VITE_DEV_SERVER_URL ?? process.env.ELECTRON_RENDERER_URL
 const isDev = !app.isPackaged && Boolean(devServerUrl)
+const appIconPath = app.isPackaged
+  ? path.join(process.resourcesPath, 'icon.png')
+  : path.join(app.getAppPath(), 'build', 'icon.png')
 
 let mainWindow: BrowserWindow | null = null
+let settingsWindow: BrowserWindow | null = null
 
 app.setName('MusicCheck')
 if (process.platform === 'win32') {
@@ -41,7 +46,9 @@ function createWindow(): void {
     minWidth: 1120,
     minHeight: 700,
     show: false,
-    backgroundColor: '#0f1115',
+    frame: false,
+    icon: appIconPath,
+    backgroundColor: '#0d0b09',
     title: 'MusicCheck',
     autoHideMenuBar: true,
     webPreferences: {
@@ -89,6 +96,50 @@ function showMainWindow(): void {
   mainWindow.focus()
 }
 
+function openSettingsWindow(parent: BrowserWindow | null): void {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.show()
+    settingsWindow.focus()
+    return
+  }
+
+  settingsWindow = new BrowserWindow({
+    width: 760,
+    height: 820,
+    minWidth: 620,
+    minHeight: 620,
+    parent: parent ?? undefined,
+    modal: Boolean(parent),
+    show: false,
+    frame: false,
+    icon: appIconPath,
+    backgroundColor: '#0d0b09',
+    title: 'MusicCheck — Ajustes',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      spellcheck: false,
+    },
+  })
+
+  settingsWindow.once('ready-to-show', () => settingsWindow?.show())
+  settingsWindow.on('closed', () => {
+    settingsWindow = null
+  })
+
+  if (isDev) {
+    void settingsWindow.loadURL(`${devServerUrl}?window=settings`)
+  } else {
+    void settingsWindow.loadFile(path.join(__dirname, '../dist/index.html'), {
+      query: { window: 'settings' },
+    })
+  }
+}
+
 function installSecurityPolicies(): void {
   // La app no necesita cámara, micrófono, notificaciones ni geolocalización.
   // Solo se autoriza escribir en el portapapeles (copiar la ruta de un tema).
@@ -128,8 +179,45 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     initDatabase(app.getPath('userData'))
+    void createAutomaticBackup(app.getPath('userData')).catch((error) => {
+      console.warn('[backup] No se pudo crear la copia automática:', error)
+    })
     registerMediaProtocol()
     registerIpcHandlers()
+    ipcMain.handle(IPC.openSettings, (event) => {
+      openSettingsWindow(BrowserWindow.fromWebContents(event.sender))
+    })
+    ipcMain.handle(IPC.windowState, (event) => {
+      const window = BrowserWindow.fromWebContents(event.sender)
+      return { maximized: Boolean(window?.isMaximized()) }
+    })
+    ipcMain.handle(IPC.windowMinimize, (event) => {
+      BrowserWindow.fromWebContents(event.sender)?.minimize()
+    })
+    ipcMain.handle(IPC.windowToggleMaximize, (event) => {
+      const window = BrowserWindow.fromWebContents(event.sender)
+      if (!window) return { maximized: false }
+      if (window.isMaximized()) window.unmaximize()
+      else window.maximize()
+      return { maximized: window.isMaximized() }
+    })
+    ipcMain.handle(IPC.windowClose, (event) => {
+      BrowserWindow.fromWebContents(event.sender)?.close()
+    })
+    ipcMain.handle(IPC.appearanceSync, (event, rawState: unknown) => {
+      if (!rawState || typeof rawState !== 'object') return
+      const state = rawState as { theme?: unknown; effects?: unknown }
+      if (typeof state.theme !== 'string' || typeof state.effects !== 'string') return
+
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (!window.isDestroyed() && window.webContents !== event.sender) {
+          window.webContents.send(IPC.appearanceChanged, {
+            theme: state.theme,
+            effects: state.effects,
+          })
+        }
+      }
+    })
     installSecurityPolicies()
 
     // LAN Server
@@ -233,6 +321,7 @@ if (!gotSingleInstanceLock) {
   })
 
   app.on('will-quit', () => {
+    settingsWindow?.close()
     getLanServer()?.stop()
     destroyTray()
     closeDatabase()

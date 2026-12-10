@@ -13,6 +13,7 @@ import {
   type Playlist,
   type Root,
   type Song,
+  type SongMetadata,
   type SongFilter,
   type SongPatch,
   type SongStatus,
@@ -38,6 +39,7 @@ interface SongRow {
   artist_id: number
   artist_name: string
   title: string
+  metadata_json: string
   file_path: string
   file_name: string
   duration_sec: number
@@ -112,6 +114,7 @@ function mapSong(row: SongRow): Song {
     artist_id: row.artist_id,
     artist_name: row.artist_name,
     title: row.title,
+    metadata: parseSongMetadata(row.metadata_json),
     file_path: row.file_path,
     file_name: row.file_name,
     duration_sec: Number(row.duration_sec) || 0,
@@ -126,6 +129,29 @@ function mapSong(row: SongRow): Song {
     missing: row.missing === 1,
     created_at: row.created_at,
     updated_at: row.updated_at,
+  }
+}
+
+const EMPTY_SONG_METADATA: SongMetadata = {
+  album: '', album_artist: '', genre: '', year: null,
+  track_number: null, disc_number: null, composer: '', comment: '',
+}
+
+function parseSongMetadata(raw: string | undefined): SongMetadata {
+  try {
+    const value = JSON.parse(raw || '{}') as Partial<SongMetadata>
+    return {
+      album: typeof value.album === 'string' ? value.album : '',
+      album_artist: typeof value.album_artist === 'string' ? value.album_artist : '',
+      genre: typeof value.genre === 'string' ? value.genre : '',
+      year: typeof value.year === 'number' && Number.isInteger(value.year) ? value.year : null,
+      track_number: typeof value.track_number === 'number' && Number.isInteger(value.track_number) ? value.track_number : null,
+      disc_number: typeof value.disc_number === 'number' && Number.isInteger(value.disc_number) ? value.disc_number : null,
+      composer: typeof value.composer === 'string' ? value.composer : '',
+      comment: typeof value.comment === 'string' ? value.comment : '',
+    }
+  } catch {
+    return { ...EMPTY_SONG_METADATA }
   }
 }
 
@@ -209,6 +235,7 @@ function migrate(db: Db): void {
           id             INTEGER PRIMARY KEY AUTOINCREMENT,
           artist_id      INTEGER NOT NULL REFERENCES artists(id) ON DELETE RESTRICT,
           title          TEXT NOT NULL,
+          metadata_json  TEXT NOT NULL DEFAULT '{}',
           file_path      TEXT NOT NULL UNIQUE,
           file_name      TEXT NOT NULL,
           duration_sec   REAL NOT NULL DEFAULT 0,
@@ -281,6 +308,13 @@ function migrate(db: Db): void {
       // Se guarda aparte para no inflar la base de datos ni las respuestas IPC.
       db.exec('ALTER TABLE songs ADD COLUMN cover_path TEXT')
       db.pragma('user_version = 3')
+    })()
+  }
+
+  if (version < 4) {
+    db.transaction(() => {
+      db.exec("ALTER TABLE songs ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'")
+      db.pragma('user_version = 4')
     })()
   }
 }
@@ -759,6 +793,20 @@ export function updateSong(songId: number, patch: SongPatch): Song {
     values.push(title)
   }
 
+  if (patch.metadata !== undefined) {
+    const metadata = parseSongMetadata(JSON.stringify(patch.metadata))
+    if (metadata.year !== null && (metadata.year < 0 || metadata.year > 9999)) {
+      throw new Error('El año no es válido')
+    }
+    for (const value of [metadata.track_number, metadata.disc_number]) {
+      if (value !== null && (value < 1 || value > 9999)) {
+        throw new Error('La numeración no es válida')
+      }
+    }
+    sets.push('metadata_json = ?')
+    values.push(JSON.stringify(metadata))
+  }
+
   if (patch.status !== undefined) {
     if (!SONG_STATUSES.includes(patch.status)) {
       throw new Error('Estado de canción no válido')
@@ -873,6 +921,7 @@ export function findSongsByFingerprint(
 export function insertSong(input: {
   artistId: number
   title: string
+  metadata: SongMetadata
   filePath: string
   fileName: string
   durationSec: number
@@ -885,14 +934,15 @@ export function insertSong(input: {
   const info = getDb()
     .prepare(
       `INSERT INTO songs (
-         artist_id, title, file_path, file_name, duration_sec, bitrate_kbps, format,
+         artist_id, title, metadata_json, file_path, file_name, duration_sec, bitrate_kbps, format,
          status, score, lyrics, producer_notes, checklist_json, cover_path, missing,
          fingerprint, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', NULL, '', '', ?, ?, 0, ?, ?, ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, '', '', ?, ?, 0, ?, ?, ?)`,
     )
     .run(
       input.artistId,
       input.title,
+      JSON.stringify(input.metadata),
       input.filePath,
       input.fileName,
       input.durationSec,

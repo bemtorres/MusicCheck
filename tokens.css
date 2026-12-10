@@ -1,0 +1,26 @@
+/* Hallmark · macrostructure: Workbench · tone: atmospheric studio · anchor hue: flame */
+:root {
+  --color-paper: oklch(11% 0.018 65);
+  --color-paper-2: oklch(15% 0.025 55);
+  --color-ink: oklch(96% 0.025 75);
+  --color-ink-2: oklch(79% 0.035 65);
+  --color-rule: oklch(30% 0.035 55);
+  --color-accent: oklch(76% 0.18 67);
+  --color-accent-hot: oklch(66% 0.22 35);
+  --color-accent-red: oklch(62% 0.22 25);
+  --color-focus: oklch(82% 0.15 75);
+  --font-display: "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-short: 180ms;
+  --radius-card: 0.75rem;
+  --radius-control: 0.5rem;
+}

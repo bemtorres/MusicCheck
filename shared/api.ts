@@ -1,5 +1,7 @@
 import type {
   AppInfo,
+  AppearanceState,
+  BackupResult,
   ArtistPatch,
   ArtistWithCount,
   LibraryStats,
@@ -12,6 +14,7 @@ import type {
   SongPatch,
   TrayCommand,
   TrayState,
+  WindowState,
 } from './types'
 import type { LanHostState, LanRemoteControl, LanRequest, LanSessionMode, LanSessionUpdate } from './lan-protocol'
 
@@ -50,6 +53,7 @@ export interface MusicCheckApi {
   onTrayCommand(callback: (command: TrayCommand) => void): () => void
 
   setLocale(locale: 'es' | 'en' | 'pt'): Promise<void>
+  onLocaleChanged(callback: (locale: 'es' | 'en' | 'pt') => void): () => void
 
   lanStart(): Promise<{ port: number; code: string; url: string }>
   lanStop(): Promise<{ ok: boolean }>
@@ -72,4 +76,14 @@ export interface MusicCheckApi {
   onLanSessionUpdate(callback: (update: LanSessionUpdate) => void): () => void
 
   getAppInfo(): Promise<AppInfo>
+  openSettings(): Promise<void>
+  getWindowState(): Promise<WindowState>
+  minimizeWindow(): Promise<void>
+  toggleMaximizeWindow(): Promise<WindowState>
+  closeWindow(): Promise<void>
+  syncAppearance(state: AppearanceState): Promise<void>
+  onAppearanceChanged(callback: (state: AppearanceState) => void): () => void
+  exportBackup(): Promise<BackupResult | null>
+  importBackup(): Promise<BackupResult | null>
+  createBackup(): Promise<BackupResult>
 }

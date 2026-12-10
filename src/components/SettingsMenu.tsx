@@ -3,13 +3,16 @@ import {
   Activity,
   Check,
   ChevronDown,
+  Download,
   Globe2,
   Info,
   Minus,
   Palette,
   Settings2,
+  Save,
   SlidersHorizontal,
   Sparkles,
+  Upload,
   Waves,
 } from 'lucide-react'
 import {
@@ -33,19 +36,21 @@ const EFFECT_ICONS: Record<EffectsId, typeof Minus> = {
   rainbow: Sparkles,
 }
 
-export function SettingsMenu() {
+export function SettingsMenu({ standalone = false }: { standalone?: boolean }) {
   const { t, locale, setLocale } = useI18n()
-  const { appInfo } = useLibrary()
+  const { appInfo, notify } = useLibrary()
 
   const [theme, setTheme] = useState<ThemeId>(getStoredTheme)
   const [effects, setEffects] = useState<EffectsId>(getStoredEffects)
   const [rhythmEnabled, setRhythmEnabled] = useState(getStoredRhythmEnabled)
   const [isOpen, setIsOpen] = useState(false)
+  const [backupBusy, setBackupBusy] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     applyAppearance(theme, effects)
     saveAppearance(theme, effects)
+    void window.musiccheck.syncAppearance({ theme, effects })
   }, [theme, effects])
 
   useEffect(() => {
@@ -54,7 +59,7 @@ export function SettingsMenu() {
   }, [rhythmEnabled])
 
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen && !standalone) return
 
     const handlePointerDown = (event: MouseEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false)
@@ -69,14 +74,55 @@ export function SettingsMenu() {
       document.removeEventListener('mousedown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isOpen])
+  }, [isOpen, standalone])
 
   const currentTheme = THEMES.find((candidate) => candidate.id === theme) ?? THEMES[0]
   const currentEffects = EFFECTS.find((candidate) => candidate.id === effects) ?? EFFECTS[0]
 
+  const handleExportBackup = async () => {
+    setBackupBusy(true)
+    try {
+      const result = await window.musiccheck.exportBackup()
+      if (result) {
+        notify(t('Backup exportado correctamente'), 'success')
+      }
+    } catch (error) {
+      notify(t('No se pudo exportar el backup: {error}', { error: String(error) }), 'error')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
+
+  const handleImportBackup = async () => {
+    setBackupBusy(true)
+    try {
+      const result = await window.musiccheck.importBackup()
+      if (result) {
+        notify(t('Backup importado. Recargando biblioteca…'), 'success')
+        window.setTimeout(() => window.location.reload(), 450)
+      }
+    } catch (error) {
+      notify(t('No se pudo importar el backup: {error}', { error: String(error) }), 'error')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
+
+  const handleCreateBackup = async () => {
+    setBackupBusy(true)
+    try {
+      await window.musiccheck.createBackup()
+      notify(t('Copia automática creada'), 'success')
+    } catch (error) {
+      notify(t('No se pudo crear la copia: {error}', { error: String(error) }), 'error')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
+
   return (
-    <div className="relative" ref={containerRef}>
-      <button
+    <div className={standalone ? 'h-full' : 'relative'} ref={containerRef}>
+      {!standalone ? <button
         type="button"
         data-testid="settings-menu-button"
         onClick={() => setIsOpen((previous) => !previous)}
@@ -90,13 +136,15 @@ export function SettingsMenu() {
         <Settings2 className="size-3.5 text-accent" />
         <span className="hidden min-w-0 truncate lg:inline">{t('Ajustes')}</span>
         <ChevronDown className={`size-3 transition ${isOpen ? 'rotate-180' : ''}`} />
-      </button>
+      </button> : null}
 
-      {isOpen ? (
+      {isOpen || standalone ? (
         <div
           role="dialog"
           aria-label={t('Ajustes del proyecto')}
-          className="animate-slide-up absolute right-0 top-full z-50 mt-2 max-h-[calc(100vh-76px)] w-80 overflow-y-auto rounded-xl border border-ink-600 bg-ink-850/95 p-3 shadow-2xl shadow-black/60 backdrop-blur-md"
+          className={standalone
+            ? 'h-full overflow-y-auto bg-ink-850 p-6'
+            : 'animate-slide-up absolute right-0 top-full z-50 mt-2 max-h-[calc(100vh-76px)] w-80 overflow-y-auto rounded-xl border border-ink-600 bg-ink-850/95 p-3 shadow-2xl shadow-black/60 backdrop-blur-md'}
         >
           <div className="flex items-center gap-2 border-b border-ink-700 pb-2.5">
             <span className="flex size-7 items-center justify-center rounded-lg border border-ink-600 bg-ink-800 text-accent">
@@ -269,6 +317,51 @@ export function SettingsMenu() {
 
             <p className="mt-2 text-[9px] leading-relaxed text-mist-600">
               {t('La interfaz cambia al instante y se recuerda en este equipo.')}
+            </p>
+          </div>
+
+          <div className="mt-3 border-t border-ink-700 pt-3">
+            <p className="panel-label flex items-center gap-1.5">
+              <Download className="size-3" />
+              {t('Backup y datos')}
+            </p>
+            <p className="mt-2 text-[9px] leading-relaxed text-mist-600">
+              {t('Guarda evaluaciones, artistas, listas y ajustes. Los archivos de audio permanecen en sus carpetas originales.')}
+            </p>
+            <div className="mt-2 grid grid-cols-3 gap-1">
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => void handleExportBackup()}
+                className="flex flex-col items-center gap-1 rounded-lg border border-ink-600 bg-ink-900/60 px-1 py-2 text-[10px] text-mist-300 transition hover:border-accent/45 hover:text-accent disabled:cursor-wait disabled:opacity-50"
+                title={t('Exportar backup')}
+              >
+                <Download className="size-3.5" />
+                {t('Exportar')}
+              </button>
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => void handleImportBackup()}
+                className="flex flex-col items-center gap-1 rounded-lg border border-ink-600 bg-ink-900/60 px-1 py-2 text-[10px] text-mist-300 transition hover:border-accent/45 hover:text-accent disabled:cursor-wait disabled:opacity-50"
+                title={t('Importar backup')}
+              >
+                <Upload className="size-3.5" />
+                {t('Importar')}
+              </button>
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => void handleCreateBackup()}
+                className="flex flex-col items-center gap-1 rounded-lg border border-ink-600 bg-ink-900/60 px-1 py-2 text-[10px] text-mist-300 transition hover:border-accent/45 hover:text-accent disabled:cursor-wait disabled:opacity-50"
+                title={t('Crear copia local')}
+              >
+                <Save className="size-3.5" />
+                {t('Copia local')}
+              </button>
+            </div>
+            <p className="mt-2 text-[9px] leading-relaxed text-mist-600">
+              {t('MusicCheck crea también una copia automática al iniciar y conserva las últimas 10.')}
             </p>
           </div>
 

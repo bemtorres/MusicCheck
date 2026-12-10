@@ -4,8 +4,8 @@
   "description": "Listen to MusicCheck sessions on your local network",
   "start_url": "/lan/client/",
   "display": "standalone",
-  "background_color": "#0f1115",
-  "theme_color": "#0f1115",
+  "background_color": "#0d0b09",
+  "theme_color": "#0d0b09",
   "orientation": "portrait-primary",
   "icons": [
     {

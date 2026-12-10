@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="32" fill="#0f1115"/>
-  <circle cx="96" cy="84" r="36" fill="none" stroke="#22d3ee" stroke-width="6"/>
-  <path d="M96 84v36m0 0l-12-12m12 12l12-12" stroke="#22d3ee" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="60" y="138" width="72" height="8" rx="4" fill="#22d3ee"/>
+  <defs><linearGradient id="flame" x1="35" y1="96" x2="157" y2="96" gradientUnits="userSpaceOnUse"><stop stop-color="#ff3151"/><stop offset=".52" stop-color="#ff8b36"/><stop offset="1" stop-color="#ffae2b"/></linearGradient></defs>
+  <rect width="192" height="192" rx="38" fill="#0d0b09"/>
+  <rect x="13" y="13" width="166" height="166" rx="45" fill="none" stroke="#fff8ef" stroke-width="10"/>
+  <path d="M28 103h33l17-47 25 81 25-62 16 28h20" fill="none" stroke="url(#flame)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

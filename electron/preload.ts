@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { MusicCheckApi } from '../shared/api'
 import { IPC } from '../shared/ipc'
 import type { LanRemoteControl, LanSessionUpdate } from '../shared/lan-protocol'
-import type { ScanProgress, TrayCommand } from '../shared/types'
+import type { AppearanceState, ScanProgress, TrayCommand } from '../shared/types'
 
 /**
  * Única superficie expuesta al Renderer. No se exponen `ipcRenderer`, `require`
@@ -61,6 +61,13 @@ const api: MusicCheckApi = {
   },
 
   setLocale: (locale) => ipcRenderer.invoke(IPC.setLocale, locale),
+  onLocaleChanged: (callback) => {
+    const listener = (_event: IpcRendererEvent, locale: 'es' | 'en' | 'pt') => callback(locale)
+    ipcRenderer.on(IPC.localeChanged, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC.localeChanged, listener)
+    }
+  },
 
   lanStart: () => ipcRenderer.invoke(IPC.lanStart),
   lanStop: () => ipcRenderer.invoke(IPC.lanStop),
@@ -86,6 +93,22 @@ const api: MusicCheckApi = {
   },
 
   getAppInfo: () => ipcRenderer.invoke(IPC.appInfo),
+  openSettings: () => ipcRenderer.invoke(IPC.openSettings),
+  getWindowState: () => ipcRenderer.invoke(IPC.windowState),
+  minimizeWindow: () => ipcRenderer.invoke(IPC.windowMinimize),
+  toggleMaximizeWindow: () => ipcRenderer.invoke(IPC.windowToggleMaximize),
+  closeWindow: () => ipcRenderer.invoke(IPC.windowClose),
+  syncAppearance: (state: AppearanceState) => ipcRenderer.invoke(IPC.appearanceSync, state),
+  onAppearanceChanged: (callback) => {
+    const listener = (_event: IpcRendererEvent, state: AppearanceState) => callback(state)
+    ipcRenderer.on(IPC.appearanceChanged, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC.appearanceChanged, listener)
+    }
+  },
+  exportBackup: () => ipcRenderer.invoke(IPC.exportBackup),
+  importBackup: () => ipcRenderer.invoke(IPC.importBackup),
+  createBackup: () => ipcRenderer.invoke(IPC.createBackup),
 }
 
 contextBridge.exposeInMainWorld('musiccheck', api)

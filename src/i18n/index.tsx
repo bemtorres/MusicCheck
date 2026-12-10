@@ -56,6 +56,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = getIntlLocale(locale)
   }, [locale])
 
+  useEffect(() => {
+    return window.musiccheck.onLocaleChanged((next) => {
+      setLocaleState(next)
+      setCurrentLocale(next)
+      saveLocale(next)
+    })
+  }, [])
+
   const t = useCallback<Translate>(
     (key, values) => translate(locale, key, values),
     [locale],

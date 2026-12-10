@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-10",
+  "fontStack": "Segoe UI Variable Text / Cascadia Mono",
+  "palette": "Existing --mc-* runtime tokens; refreshed dark theme with warm graphite and flame accent",
+  "motion": "CSS-only restrained transitions and reduced-motion support",
+  "spacing": "Tailwind utilities with an explicit 4-point portable token scale",
+  "framework": "React 19 + Vite + Tailwind CSS 4 + Electron",
+  "preserved": ["three-panel workbench", "local-first data flow", "existing theme switcher", "LAN client route"],
+  "introduced": ["MusicCheck Studio brand mark", "warm flame palette", "portable design.md", "brand-aligned LAN surface"]
+}

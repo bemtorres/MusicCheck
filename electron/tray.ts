@@ -6,6 +6,8 @@ import {
   nativeImage,
   type MenuItemConstructorOptions,
 } from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
 import { IPC } from '../shared/ipc'
 import type { TrayCommand, TrayState } from '../shared/types'
 
@@ -148,7 +150,12 @@ export function createTray(windowGetter: () => BrowserWindow | null): boolean {
   }
 
   try {
-    const icon = nativeImage.createFromDataURL(`data:image/png;base64,${TRAY_ICON_PNG}`)
+    const iconPath = app.isPackaged
+      ? path.join(process.resourcesPath, 'icon.png')
+      : path.join(app.getAppPath(), 'build', 'icon.png')
+    const icon = fs.existsSync(iconPath)
+      ? nativeImage.createFromPath(iconPath)
+      : nativeImage.createFromDataURL(`data:image/png;base64,${TRAY_ICON_PNG}`)
     if (icon.isEmpty()) {
       console.error('[tray] el icono embebido no es válido')
       return false

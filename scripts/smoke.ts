@@ -31,6 +31,7 @@ import {
   updateSong,
 } from '../electron/db'
 import { scanLibrary } from '../electron/scanner'
+import { exportBackup, importBackup } from '../electron/backup'
 
 function writeWav(filePath: string, seconds: number, frequency = 440): void {
   const sampleRate = 44100
@@ -237,7 +238,22 @@ async function run(): Promise<void> {
   assert.equal(listPlaylists().length, 0)
   assert.deepEqual(getSongPlaylistIds(returned.id), [])
 
-  /* 7. Carpetas ------------------------------------------------------------ */
+  /* 7. Backup -------------------------------------------------------------- */
+  const backupPath = path.join(baseDir, 'exports', 'musiccheck-backup.json')
+  const backupPlaylist = createPlaylist('Backup playlist')
+  addSongToPlaylist(backupPlaylist.id, returned.id)
+  const exported = await exportBackup(backupPath, 'smoke')
+  assert.equal(exported.songs, 2)
+  assert.equal(exported.playlists, 1)
+  updateSong(returned.id, { status: 'rejected', producer_notes: 'cambio temporal' })
+  const imported = await importBackup(backupPath)
+  assert.equal(imported.songs, 2)
+  assert.equal(imported.playlists, 1)
+  const restored = listSongs({ rootPath: library, status: 'all', artistId: null, search: '' })
+  assert.equal(restored.find((song) => song.id === returned.id)?.status, 'approved')
+  assert.equal(listPlaylists()[0].name, 'Backup playlist')
+
+  /* 8. Carpetas ------------------------------------------------------------ */
   const roots = listRoots()
   assert.equal(roots.length, 1)
   assert.equal(roots[0].song_count, 2)

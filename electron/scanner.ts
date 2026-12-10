@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { access, mkdir, open, readdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseFile } from 'music-metadata'
-import type { ScanError, ScanProgress, ScanResult } from '../shared/types'
+import type { ScanError, ScanProgress, ScanResult, SongMetadata } from '../shared/types'
 import {
   addRoot,
   findSongByPath,
@@ -39,6 +39,11 @@ const IGNORED_DIRECTORIES = new Set([
 
 const PROGRESS_THROTTLE_MS = 80
 const MAX_SCAN_ERRORS = 200
+
+const EMPTY_SONG_METADATA: SongMetadata = {
+  album: '', album_artist: '', genre: '', year: null,
+  track_number: null, disc_number: null, composer: '', comment: '',
+}
 
 export class ScanCancelledError extends Error {
   constructor() {
@@ -181,6 +186,7 @@ async function readTags(
   artist: string
   durationSec: number
   bitrateKbps: number | null
+  metadata: SongMetadata
   coverPath: string | null
   error: unknown | null
 }> {
@@ -203,6 +209,18 @@ async function readTags(
       ? Math.round(metadata.format.bitrate / 1000)
       : null
 
+    const common = metadata.common
+    const songMetadata: SongMetadata = {
+      album: common.album?.trim() ?? '',
+      album_artist: common.albumArtist?.trim() ?? '',
+      genre: common.genre?.[0]?.trim() ?? '',
+      year: common.year ?? null,
+      track_number: common.track.no ?? null,
+      disc_number: common.disk.no ?? null,
+      composer: common.composer?.[0]?.trim() ?? '',
+      comment: common.comment?.[0]?.trim() ?? '',
+    }
+
     let coverPath: string | null = null
     try {
       coverPath = await cacheEmbeddedCover(metadata.common.picture?.[0], coversDir)
@@ -216,6 +234,7 @@ async function readTags(
       artist,
       durationSec,
       bitrateKbps,
+      metadata: songMetadata,
       coverPath,
       error: null,
     }
@@ -225,6 +244,7 @@ async function readTags(
       artist: '',
       durationSec: 0,
       bitrateKbps: null,
+      metadata: { ...EMPTY_SONG_METADATA },
       coverPath: null,
       error,
     }
@@ -375,6 +395,7 @@ export async function scanLibrary(
             const songId = insertSong({
               artistId,
               title: tags.title,
+              metadata: tags.metadata,
               filePath,
               fileName,
               durationSec: tags.durationSec,

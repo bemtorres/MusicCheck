@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { IPC } from '../shared/ipc'
 import type {
   ArtistPatch,
@@ -33,6 +33,13 @@ import {
 import { scanLibrary } from './scanner'
 import { getAppInfo } from './app-info'
 import { updateTrayState, setTrayLocale } from './tray'
+import {
+  createAutomaticBackup,
+  exportBackup,
+  getProjectFilePath,
+  importBackup,
+  saveProjectFile,
+} from './backup'
 
 let activeScanController: AbortController | null = null
 
@@ -92,6 +99,20 @@ async function assertDirectory(targetPath: string): Promise<void> {
   }
 }
 
+async function saveActiveProject(): Promise<void> {
+  const activeRoot = getActiveRoot()
+  if (!activeRoot) return
+  await saveProjectFile(activeRoot.path, app.getVersion())
+}
+
+async function loadProjectForRoot(rootPath: string): Promise<void> {
+  const projectPath = getProjectFilePath(rootPath)
+  if (!fs.existsSync(projectPath)) return
+  await importBackup(projectPath)
+  addRoot(rootPath)
+  setActiveRoot(rootPath)
+}
+
 export function registerIpcHandlers(): void {
   /* ------------------------------- Biblioteca ------------------------------ */
 
@@ -118,14 +139,16 @@ export function registerIpcHandlers(): void {
 
     const rootPath = path.resolve(result.filePaths[0])
     await assertDirectory(rootPath)
-    const root = addRoot(rootPath)
-    setActiveRoot(root.path)
-    return root
+    addRoot(rootPath)
+    setActiveRoot(rootPath)
+    await loadProjectForRoot(rootPath)
+    return addRoot(rootPath)
   })
 
-  ipcMain.handle(IPC.setActiveRoot, (_event, rawPath: unknown) => {
+  ipcMain.handle(IPC.setActiveRoot, async (_event, rawPath: unknown) => {
     const rootPath = path.resolve(requireString(rawPath, 'rootPath'))
     setActiveRoot(rootPath)
+    await loadProjectForRoot(rootPath)
   })
 
   ipcMain.handle(IPC.scanLibrary, async (event: IpcMainInvokeEvent, rawPath: unknown) => {
@@ -144,11 +167,13 @@ export function registerIpcHandlers(): void {
       addRoot(rootPath)
       setActiveRoot(rootPath)
 
-      return await scanLibrary(rootPath, controller.signal, (progress: ScanProgress) => {
+      const result = await scanLibrary(rootPath, controller.signal, (progress: ScanProgress) => {
         if (!sender.isDestroyed()) {
           sender.send(IPC.scanProgress, progress)
         }
       })
+      await saveProjectFile(rootPath, app.getVersion())
+      return result
     } finally {
       activeScanController = null
     }
@@ -164,10 +189,12 @@ export function registerIpcHandlers(): void {
     return listSongs(normalizeFilter(rawFilter))
   })
 
-  ipcMain.handle(IPC.updateSong, (_event, rawId: unknown, rawPatch: unknown) => {
+  ipcMain.handle(IPC.updateSong, async (_event, rawId: unknown, rawPatch: unknown) => {
     const songId = requireNumber(rawId, 'songId')
     const patch = requireObject(rawPatch, 'patch') as SongPatch
-    return updateSong(songId, patch)
+    const song = updateSong(songId, patch)
+    await saveActiveProject()
+    return song
   })
 
   ipcMain.handle(IPC.getStats, (_event, rawRoot: unknown) => {
@@ -194,51 +221,61 @@ export function registerIpcHandlers(): void {
     return listArtists(rootPath)
   })
 
-  ipcMain.handle(IPC.updateArtist, (_event, rawId: unknown, rawPatch: unknown) => {
+  ipcMain.handle(IPC.updateArtist, async (_event, rawId: unknown, rawPatch: unknown) => {
     const artistId = requireNumber(rawId, 'artistId')
     const patch = requireObject(rawPatch, 'patch') as ArtistPatch
-    return updateArtist(artistId, patch)
+    const artist = updateArtist(artistId, patch)
+    await saveActiveProject()
+    return artist
   })
 
   /* --------------------------------- Listas -------------------------------- */
 
   ipcMain.handle(IPC.listPlaylists, () => listPlaylists())
 
-  ipcMain.handle(IPC.createPlaylist, (_event, rawName: unknown) => {
-    return createPlaylist(requireString(rawName, 'name'))
+  ipcMain.handle(IPC.createPlaylist, async (_event, rawName: unknown) => {
+    const playlist = createPlaylist(requireString(rawName, 'name'))
+    await saveActiveProject()
+    return playlist
   })
 
-  ipcMain.handle(IPC.renamePlaylist, (_event, rawId: unknown, rawName: unknown) => {
-    return renamePlaylist(requireNumber(rawId, 'playlistId'), requireString(rawName, 'name'))
+  ipcMain.handle(IPC.renamePlaylist, async (_event, rawId: unknown, rawName: unknown) => {
+    const playlist = renamePlaylist(requireNumber(rawId, 'playlistId'), requireString(rawName, 'name'))
+    await saveActiveProject()
+    return playlist
   })
 
-  ipcMain.handle(IPC.deletePlaylist, (_event, rawId: unknown) => {
+  ipcMain.handle(IPC.deletePlaylist, async (_event, rawId: unknown) => {
     deletePlaylist(requireNumber(rawId, 'playlistId'))
+    await saveActiveProject()
   })
 
   ipcMain.handle(IPC.listPlaylistSongs, (_event, rawId: unknown) => {
     return listPlaylistSongs(requireNumber(rawId, 'playlistId'))
   })
 
-  ipcMain.handle(IPC.addSongToPlaylist, (_event, rawPlaylistId: unknown, rawSongId: unknown) => {
+  ipcMain.handle(IPC.addSongToPlaylist, async (_event, rawPlaylistId: unknown, rawSongId: unknown) => {
     addSongToPlaylist(
       requireNumber(rawPlaylistId, 'playlistId'),
       requireNumber(rawSongId, 'songId'),
     )
+    await saveActiveProject()
   })
 
   ipcMain.handle(
     IPC.removeSongFromPlaylist,
-    (_event, rawPlaylistId: unknown, rawSongId: unknown) => {
+    async (_event, rawPlaylistId: unknown, rawSongId: unknown) => {
       removeSongFromPlaylist(
         requireNumber(rawPlaylistId, 'playlistId'),
         requireNumber(rawSongId, 'songId'),
       )
+      await saveActiveProject()
     },
   )
 
-  ipcMain.handle(IPC.reorderPlaylist, (_event, rawId: unknown, rawOrder: unknown) => {
+  ipcMain.handle(IPC.reorderPlaylist, async (_event, rawId: unknown, rawOrder: unknown) => {
     reorderPlaylist(requireNumber(rawId, 'playlistId'), requireNumberArray(rawOrder, 'songIds'))
+    await saveActiveProject()
   })
 
   ipcMain.handle(IPC.getSongPlaylists, (_event, rawId: unknown) => {
@@ -264,12 +301,71 @@ export function registerIpcHandlers(): void {
     })
   })
 
-  ipcMain.handle(IPC.setLocale, (_event, rawLocale: unknown) => {
+  ipcMain.handle(IPC.setLocale, (event, rawLocale: unknown) => {
     if (typeof rawLocale !== 'string') return
     const locale = rawLocale as 'es' | 'en' | 'pt'
     if (!['es', 'en', 'pt'].includes(locale)) return
     setTrayLocale(locale)
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed() && window.webContents !== event.sender) {
+        window.webContents.send(IPC.localeChanged, locale)
+      }
+    }
   })
 
   ipcMain.handle(IPC.appInfo, () => getAppInfo())
+
+  /* --------------------------------- Backup -------------------------------- */
+
+  ipcMain.handle(IPC.exportBackup, async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const stamp = new Date().toISOString().slice(0, 10)
+    const options: Electron.SaveDialogOptions = {
+      title: 'Exportar backup de MusicCheck',
+      defaultPath: path.join(app.getPath('documents'), `MusicCheck-backup-${stamp}.json`),
+      filters: [{ name: 'Backup de MusicCheck', extensions: ['json'] }],
+    }
+    const result = window
+      ? await dialog.showSaveDialog(window, options)
+      : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return null
+    return exportBackup(result.filePath, app.getVersion())
+  })
+
+  ipcMain.handle(IPC.importBackup, async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const options: Electron.OpenDialogOptions = {
+      title: 'Importar backup de MusicCheck',
+      properties: ['openFile'],
+      filters: [{ name: 'Backup de MusicCheck', extensions: ['json'] }],
+    }
+    const result = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options)
+    if (result.canceled || result.filePaths.length === 0) return null
+
+    const confirmation = window
+      ? await dialog.showMessageBox(window, {
+          type: 'warning',
+          buttons: ['Cancelar', 'Importar y reemplazar'],
+          defaultId: 0,
+          cancelId: 0,
+          title: 'Reemplazar biblioteca local',
+          message: 'La importación reemplazará canciones, listas, artistas y ajustes locales.',
+          detail: 'Los archivos de audio no se copian. Después de importar, puedes volver a escanear sus carpetas originales.',
+        })
+      : await dialog.showMessageBox({
+          type: 'warning',
+          buttons: ['Cancelar', 'Importar y reemplazar'],
+          defaultId: 0,
+          cancelId: 0,
+          title: 'Reemplazar biblioteca local',
+          message: 'La importación reemplazará canciones, listas, artistas y ajustes locales.',
+          detail: 'Los archivos de audio no se copian. Después de importar, puedes volver a escanear sus carpetas originales.',
+        })
+    if (confirmation.response !== 1) return null
+    return importBackup(result.filePaths[0])
+  })
+
+  ipcMain.handle(IPC.createBackup, () => createAutomaticBackup(app.getPath('userData')))
 }

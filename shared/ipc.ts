@@ -32,6 +32,7 @@ export const IPC = {
   trayUpdate: 'tray:update',
   trayCommand: 'tray:command',
   setLocale: 'app:set-locale',
+  localeChanged: 'app:locale-changed',
 
   lanStart: 'lan:start',
   lanStop: 'lan:stop',
@@ -44,6 +45,16 @@ export const IPC = {
   lanControl: 'lan:control',
 
   appInfo: 'app:info',
+  openSettings: 'app:open-settings',
+  windowState: 'window:state',
+  windowMinimize: 'window:minimize',
+  windowToggleMaximize: 'window:toggle-maximize',
+  windowClose: 'window:close',
+  appearanceSync: 'appearance:sync',
+  appearanceChanged: 'appearance:changed',
+  exportBackup: 'backup:export',
+  importBackup: 'backup:import',
+  createBackup: 'backup:create',
 } as const
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC]

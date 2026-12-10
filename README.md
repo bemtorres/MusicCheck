@@ -40,6 +40,9 @@ MusicCheck is an Electron desktop application for music studios and producers. I
 
 - **Desktop UX**
   - Three-panel layout (library/sidebar, song browser, inspector).
+  - First-run studio introduction with four guided steps and a persistent “do not show again” option.
+  - Brand banner summarizing the local catalog, review workflow, and LAN sessions.
+  - Independent Electron settings window, separate from the LAN session controls.
   - Search and filters by status/artist.
   - Song context menu (right click): play, copy title/artist/path, reveal in file explorer, add to playlist.
   - Embedded cover art shown in the browser/inspector/player.
@@ -59,6 +62,12 @@ MusicCheck is an Electron desktop application for music studios and producers. I
   - Audio stays on disk.
   - SQLite database stored in Electron `userData`.
   - Strict Electron security defaults (`contextIsolation`, `sandbox`, no Node integration in renderer).
+
+- **Backups and portability**
+  - Export the catalog, reviews, artists, playlists, roots, and settings to a portable JSON backup.
+  - Import a backup with confirmation and restore the local catalog without copying audio files.
+  - Automatic startup backups are kept in `userData/backups` with the latest 10 copies retained.
+  - Each selected library folder can keep a `MusicCheck.mcheck` project sidecar loaded automatically when the folder is opened.
 
 ### Tech Stack
 
@@ -212,6 +221,10 @@ This avoids loading local files directly via `file://` in the renderer.
 - Language can be switched from the settings menu (ES/EN/PT).
 - Equalizer settings are available from the settings UI and persisted locally.
 
+#### Backup and restore
+
+From **Project settings → Backup and data**, you can export a portable JSON backup, import one after explicit confirmation, or create a local copy immediately. Backups include the catalog data and cached artwork when available; audio files are never copied. MusicCheck also creates a startup backup under `userData/backups` and retains the latest 10. When a library folder is selected, MusicCheck automatically loads `MusicCheck.mcheck` from that folder if it exists, and keeps it updated after scans and catalog changes.
+
 #### Keyboard shortcuts
 
 | Shortcut | Action |
@@ -317,6 +330,9 @@ Escanea una carpeta, reproduce temas, puntúalos, controla su estado de producci
 
 - **Experiencia de escritorio**
   - Interfaz de 3 paneles (lateral, listado, inspector).
+  - Introducción inicial de cuatro pasos con opción persistente para no volver a mostrarla.
+  - Banner de marca con el resumen del catálogo local, revisión y sesiones LAN.
+  - Ventana independiente de ajustes de Electron, separada de los controles de red.
   - Búsqueda y filtros por estado/artista.
   - Menú contextual en canciones (clic derecho): reproducir, copiar título/artista/ruta, mostrar en carpeta, añadir a lista.
   - Carátulas visibles en listado/inspector/reproductor.
@@ -336,6 +352,12 @@ Escanea una carpeta, reproduce temas, puntúalos, controla su estado de producci
   - El audio permanece en tu disco.
   - Base de datos SQLite en `userData` de Electron.
   - Seguridad por defecto de Electron (`contextIsolation`, `sandbox`, sin integración Node en renderer).
+
+- **Backup y portabilidad**
+  - Exporta catálogo, evaluaciones, artistas, listas, carpetas y ajustes a un backup JSON portable.
+  - Importa un backup con confirmación y restaura el catálogo local sin copiar los archivos de audio.
+  - Crea copias automáticas al iniciar y conserva las últimas 10 en `userData/backups`.
+  - Cada carpeta de biblioteca puede conservar un archivo `MusicCheck.mcheck` que se carga automáticamente al volver a abrirla.
 
 ### Stack técnico
 
@@ -488,6 +510,10 @@ Así se evita cargar archivos locales con `file://` en el renderer.
 - Tema y efecto neón se aplican al instante y se guardan localmente.
 - El idioma se cambia desde el menú de ajustes (ES/EN/PT).
 - El ecualizador está disponible en ajustes y se persiste localmente.
+
+#### Backup y restauración
+
+Desde **Ajustes del proyecto → Backup y datos** puedes exportar un backup JSON portable, importar uno después de una confirmación explícita o crear una copia local inmediatamente. Los backups incluyen los datos del catálogo y las carátulas cacheadas cuando existen; los archivos de audio nunca se copian. MusicCheck también crea un backup al iniciar en `userData/backups` y conserva los 10 más recientes. Al seleccionar una carpeta de biblioteca, MusicCheck carga automáticamente `MusicCheck.mcheck` si existe y lo mantiene actualizado después de escaneos y cambios del catálogo.
 
 #### Atajos de teclado
 

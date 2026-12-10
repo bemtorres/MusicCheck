@@ -61,6 +61,7 @@ export interface Song {
   artist_id: number
   artist_name: string
   title: string
+  metadata: SongMetadata
   file_path: string
   file_name: string
   duration_sec: number
@@ -77,8 +78,20 @@ export interface Song {
   updated_at: string
 }
 
+export interface SongMetadata {
+  album: string
+  album_artist: string
+  genre: string
+  year: number | null
+  track_number: number | null
+  disc_number: number | null
+  composer: string
+  comment: string
+}
+
 export interface SongPatch {
   title?: string
+  metadata?: SongMetadata
   status?: SongStatus
   score?: number | null
   lyrics?: string
@@ -157,6 +170,15 @@ export interface AppInfo {
   databasePath: string
 }
 
+export interface BackupResult {
+  path: string
+  songs: number
+  artists: number
+  playlists: number
+  roots: number
+  includesCovers: boolean
+}
+
 /**
  * Estado de reproducción que el Renderer comparte con el Main para mantener
  * actualizado el icono de la bandeja del sistema.
@@ -169,3 +191,12 @@ export interface TrayState {
 }
 
 export type TrayCommand = 'play-pause' | 'next' | 'previous'
+
+export interface WindowState {
+  maximized: boolean
+}
+
+export interface AppearanceState {
+  theme: string
+  effects: string
+}

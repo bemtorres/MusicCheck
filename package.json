@@ -37,8 +37,10 @@
       "output": "release",
       "buildResources": "build"
     },
+    "icon": "build/icon.png",
     "extraResources": [
-      { "from": "dist-client", "to": "dist-client", "filter": ["**/*"] }
+      { "from": "dist-client", "to": "dist-client", "filter": ["**/*"] },
+      { "from": "build/icon.png", "to": "icon.png" }
     ],
     "files": [
       "dist/**/*",
