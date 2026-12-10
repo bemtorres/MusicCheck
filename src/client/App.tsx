@@ -2,24 +2,31 @@ import { useState, useEffect, useCallback } from 'react'
 import { useLanConnection } from './hooks/useLanConnection'
 import { Player } from './components/Player'
 import { Playlist } from './components/Playlist'
+import { Requests } from './components/Requests'
+import { Lyrics } from './components/Lyrics'
 import { Chat } from './components/Chat'
 import { ConnectionScreen } from './components/ConnectionScreen'
 import type { LanSessionInfo } from './types'
 import './styles.css'
 
 function App() {
-  // Get session info from URL params or localStorage
+  // El cliente se sirve desde el mismo servidor LAN, así que el origen ya es
+  // el servidor correcto (aunque 8080 esté ocupado y se use otro puerto).
   const urlParams = new URLSearchParams(window.location.search)
-  const serverUrl = urlParams.get('server') ?? `${window.location.origin}`.replace(/:?\d+$/, ':8080')
-  const code = urlParams.get('code') ?? ''
+  const serverUrl = urlParams.get('server') ?? window.location.origin
+  const codeFromUrl = urlParams.get('code') ?? ''
   const userName = urlParams.get('user') ?? `Guest ${Math.random().toString(36).slice(2, 6)}`
 
+  const [code, setCode] = useState(codeFromUrl)
   const [sessionInfo, setSessionInfo] = useState<LanSessionInfo | null>(null)
   const [showChat, setShowChat] = useState(false)
+  const [showLyrics, setShowLyrics] = useState(false)
 
   const {
     state,
     sendControl,
+    sendRequest,
+    sendVote,
     sendChat,
     connect,
     disconnect,
@@ -32,7 +39,13 @@ function App() {
         const res = await fetch(`${serverUrl}/lan/info`)
         if (res.ok) {
           const info = await res.json()
-          setSessionInfo(info)
+          setSessionInfo({
+            ...info,
+            playlist: Array.isArray(info.playlist) ? info.playlist.length : info.playlist,
+          })
+          // Si no vino el código en el QR/URL, lo tomamos del servidor para
+          // conectar automáticamente (es una red local de confianza).
+          if (typeof info.code === 'string') setCode((current) => current || info.code)
         }
       } catch (e) {
         console.warn('[LAN Client] Could not fetch session info', e)
@@ -57,11 +70,11 @@ function App() {
 
   const currentSong = state.playlist[state.currentIndex]
 
-  const handlePositionChange = useCallback((pos: number) => {
-    // Throttle position updates to host
+  const handleSeek = useCallback((position: number) => {
+    // Throttle seek updates to host
     if (window.lanPositionThrottle) return
     window.lanPositionThrottle = true
-    sendControl('seek', pos)
+    sendControl('seek', { position })
     setTimeout(() => { window.lanPositionThrottle = false }, 200)
   }, [sendControl])
 
@@ -71,11 +84,25 @@ function App() {
 
   const handleNext = useCallback(() => sendControl('next'), [sendControl])
   const handlePrev = useCallback(() => sendControl('prev'), [sendControl])
-  const handleSelect = useCallback((_index: number) => {
-    sendControl('seek', 0)
-    // The host will handle the index change via control
-    // We'll get a state update with new currentIndex
-  }, [sendControl])
+  const requestMode = state.mode === 'requests'
+  const handleSelect = useCallback(
+    (index: number) => {
+      const song = state.playlist[index]
+      if (!song) return
+      // En modo solicitudes, tocar un tema lo pide en vez de cambiar la
+      // reproducción: el host decide qué suena.
+      if (requestMode) {
+        sendRequest(song.id)
+        return
+      }
+      sendControl('select', { index })
+    },
+    [requestMode, sendControl, sendRequest, state.playlist],
+  )
+
+  // El avance al terminar lo decide el host; si el cliente también pidiera
+  // "next" se saltaría una canción. Solo esperamos el próximo estado.
+  const handleTrackEnded = useCallback(() => undefined, [])
 
   const handleChatSend = useCallback((text: string) => {
     if (currentSong) sendChat(currentSong.id, text)
@@ -113,8 +140,30 @@ function App() {
           <span className="lan-session-id">{state.sessionInfo?.sessionId}</span>
         </div>
         <div className="lan-header-right">
-          <button className="lan-header-btn" onClick={() => setShowChat(!showChat)} aria-label="Toggle chat">
+          <span className={`lan-mode-pill ${requestMode ? 'requests' : 'live'}`}>
+            {requestMode ? 'Solicitudes' : 'En vivo'}
+          </span>
+          <button
+            className="lan-header-btn"
+            onClick={() => {
+              setShowChat((current) => !current)
+              setShowLyrics(false)
+            }}
+            aria-label="Toggle chat"
+          >
             💬 {state.chatMessages.filter((m) => m.songId === currentSong?.id).length}
+          </button>
+          <button
+            className={`lan-header-btn ${showLyrics ? 'active' : ''}`}
+            onClick={() => {
+              setShowLyrics((current) => !current)
+              setShowChat(false)
+            }}
+            aria-label="Ver letra"
+            title="Ver letra"
+            aria-pressed={showLyrics}
+          >
+            🎤
           </button>
           <button className="lan-header-btn" onClick={disconnect} aria-label="Leave session">
             ← Leave
@@ -130,8 +179,9 @@ function App() {
               targetPosition={state.position}
               targetPlaying={state.playing}
               duration={state.duration}
-              onPositionChange={handlePositionChange}
-              onEnded={handleNext}
+              locked={requestMode}
+              onSeek={handleSeek}
+              onEnded={handleTrackEnded}
               onPlayPause={handlePlayPause}
               onNext={handleNext}
               onPrev={handlePrev}
@@ -140,12 +190,21 @@ function App() {
         </div>
 
         <div className="lan-playlist-section">
+          {requestMode && (
+            <Requests
+              requests={state.requests}
+              currentUser={state.clientName || userName}
+              onVote={sendVote}
+            />
+          )}
           <Playlist
             songs={state.playlist}
             currentIndex={state.currentIndex}
             playing={state.playing}
             position={state.position}
             duration={state.duration}
+            mode={state.mode}
+            requests={state.requests}
             onSelect={handleSelect}
             coverUrl={currentSong?.coverUrl}
           />
@@ -158,6 +217,19 @@ function App() {
             messages={state.chatMessages}
             currentSongId={currentSong.id}
             onSend={handleChatSend}
+          />
+        </aside>
+      )}
+
+      {showLyrics && currentSong && (
+        <aside className="lan-chat-sidebar lan-lyrics-sidebar">
+          <Lyrics
+            lyrics={currentSong.lyrics}
+            position={state.position}
+            duration={state.duration || currentSong.duration}
+            playing={state.playing}
+            canSeek={state.mode === 'live'}
+            onSeek={handleSeek}
           />
         </aside>
       )}

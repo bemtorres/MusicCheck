@@ -6,6 +6,8 @@ import { registerMediaProtocol, registerMediaScheme } from './media'
 import { createTray, destroyTray, isTrayAvailable } from './tray'
 import { createLanServer, getLanServer } from './server'
 import { listSongs, getActiveRoot } from './db'
+import { IPC } from '../shared/ipc'
+import type { LanHostState } from '../shared/lan-protocol'
 import type { Song } from '../shared/types'
 
 // Debe ejecutarse antes de que Electron esté listo.
@@ -133,25 +135,81 @@ if (!gotSingleInstanceLock) {
     // LAN Server
     const lanServer = createLanServer()
 
-    ipcMain.handle('lan:start', async () => {
-      const activeRoot = await getActiveRoot()
-      const songs = activeRoot
-        ? await listSongs({ rootPath: activeRoot.path, status: 'all', artistId: null, search: '' })
-        : []
-      lanServer.refreshPlaylist(songs)
+    // Los controles de los clientes se aplican en el reproductor del host.
+    lanServer.setHostControlHandler((control) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC.lanControl, control)
+      }
+    })
+
+    // Cambios de modo/pedidos para el panel del host.
+    lanServer.setSessionUpdateHandler((update) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC.lanSessionUpdate, update)
+      }
+    })
+
+    ipcMain.handle(IPC.lanStart, async () => {
+      // Si el renderer todavía no cargó la cola, comparte la raíz activa.
+      if (!lanServer.hasPlaylist()) {
+        const activeRoot = await getActiveRoot()
+        const songs = activeRoot
+          ? await listSongs({ rootPath: activeRoot.path, status: 'all', artistId: null, search: '' })
+          : []
+        lanServer.refreshPlaylist(songs)
+      }
       return lanServer.start()
     })
 
-    ipcMain.handle('lan:stop', () => {
-      lanServer.stop()
+    ipcMain.handle(IPC.lanStop, async () => {
+      await lanServer.stop()
       return { ok: true }
     })
 
-    ipcMain.handle('lan:info', () => lanServer.getSessionInfo())
+    ipcMain.handle(IPC.lanInfo, () => lanServer.getSessionInfo())
 
-    ipcMain.handle('lan:set-playlist', (_e, songs: Song[]) => {
-      lanServer.refreshPlaylist(songs)
+    ipcMain.handle(IPC.lanSetPlaylist, (_e, songs: Song[]) => {
+      lanServer.refreshPlaylist(Array.isArray(songs) ? songs : [])
       return { ok: true }
+    })
+
+    ipcMain.handle(IPC.lanSetMode, (_e, rawMode: unknown) => {
+      if (rawMode === 'live' || rawMode === 'requests') {
+        lanServer.setMode(rawMode)
+      }
+      return { ok: true }
+    })
+
+    ipcMain.handle(
+      IPC.lanResolveRequest,
+      (_e, rawRequestId: unknown, rawAction: unknown) => {
+        if (typeof rawRequestId !== 'string' || rawRequestId.length === 0) {
+          return { ok: false }
+        }
+        const action = rawAction === 'play' ? 'play' : 'reject'
+        lanServer.resolveRequest(rawRequestId, action)
+        return { ok: true }
+      },
+    )
+
+    ipcMain.handle(IPC.lanUpdateState, (_e, rawState: unknown) => {
+      if (!rawState || typeof rawState !== 'object') return
+      const state = rawState as Partial<LanHostState>
+
+      lanServer.updatePlaybackState({
+        position:
+          typeof state.position === 'number' && Number.isFinite(state.position)
+            ? Math.max(0, state.position)
+            : 0,
+        playing: state.playing === true,
+        index:
+          typeof state.index === 'number' && Number.isInteger(state.index) ? state.index : 0,
+        songId: typeof state.songId === 'number' ? state.songId : null,
+        duration:
+          typeof state.duration === 'number' && Number.isFinite(state.duration)
+            ? Math.max(0, state.duration)
+            : 0,
+      })
     })
 
     if (process.platform === 'darwin') {

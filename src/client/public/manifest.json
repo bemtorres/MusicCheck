@@ -28,7 +28,7 @@
       "short_name": "Join",
       "description": "Join a LAN session with a code",
       "url": "/lan/client/?join=true",
-      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" }]
     }
   ]
 }

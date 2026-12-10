@@ -3,7 +3,12 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+// Cliente PWA que se sirve en http://<ip>:<puerto>/lan/client/.
+// `root` en src/client hace que el index.html quede en dist-client/index.html
+// y los assets en dist-client/assets, justo lo que monta express.
 export default defineConfig(({ command }) => ({
+  root: path.resolve(import.meta.dirname, 'src/client'),
+  base: '/lan/client/',
   plugins: [
     react(),
     tailwindcss(),
@@ -14,9 +19,9 @@ export default defineConfig(({ command }) => ({
       '@shared': path.resolve(import.meta.dirname, 'shared'),
     },
   },
-  publicDir: 'src/client/public',
+  publicDir: path.resolve(import.meta.dirname, 'src/client/public'),
   build: {
-    outDir: 'dist-client',
+    outDir: path.resolve(import.meta.dirname, 'dist-client'),
     emptyOutDir: true,
     target: 'chrome130',
     rollupOptions: {

@@ -13,6 +13,7 @@ import type {
   TrayCommand,
   TrayState,
 } from './types'
+import type { LanHostState, LanRemoteControl, LanRequest, LanSessionMode, LanSessionUpdate } from './lan-protocol'
 
 /**
  * Contrato de la API que el Preload expone al Renderer a través de
@@ -52,8 +53,23 @@ export interface MusicCheckApi {
 
   lanStart(): Promise<{ port: number; code: string; url: string }>
   lanStop(): Promise<{ ok: boolean }>
-  lanInfo(): Promise<{ sessionId: string; code: string; url: string; qr: string; clients: number; playlist: number }>
+  lanInfo(): Promise<{
+    active: boolean
+    sessionId: string
+    code: string
+    url: string
+    qr: string
+    clients: number
+    playlist: number
+    mode: LanSessionMode
+    requests: LanRequest[]
+  }>
   lanSetPlaylist(songs: Song[]): Promise<{ ok: boolean }>
+  lanSetMode(mode: LanSessionMode): Promise<{ ok: boolean }>
+  lanResolveRequest(requestId: string, action: 'play' | 'reject'): Promise<{ ok: boolean }>
+  lanUpdateState(state: LanHostState): Promise<void>
+  onLanControl(callback: (control: LanRemoteControl) => void): () => void
+  onLanSessionUpdate(callback: (update: LanSessionUpdate) => void): () => void
 
   getAppInfo(): Promise<AppInfo>
 }

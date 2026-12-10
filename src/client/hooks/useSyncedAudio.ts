@@ -8,6 +8,11 @@ interface UseSyncedAudioOptions {
   onEnded: () => void
 }
 
+/**
+ * Mantiene un <audio> local sincronizado con el host. El elemento solo se
+ * recrea cuando cambia `src`; los callbacks se guardan en refs para que un
+ * re-render (o mover el slider) no reinicie la reproducción.
+ */
 export function useSyncedAudio({
   src,
   targetPosition,
@@ -16,39 +21,60 @@ export function useSyncedAudio({
   onEnded,
 }: UseSyncedAudioOptions) {
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const onTimeUpdateRef = useRef(onTimeUpdate)
+  const onEndedRef = useRef(onEnded)
   const [duration, setDuration] = useState(0)
   const [buffered, setBuffered] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const syncTimeoutRef = useRef<number | undefined>(undefined)
-  const lastReportedPosition = useRef(-1)
-  const isSeeking = useRef(false)
 
-  // Initialize audio element
   useEffect(() => {
+    onTimeUpdateRef.current = onTimeUpdate
+  }, [onTimeUpdate])
+
+  useEffect(() => {
+    onEndedRef.current = onEnded
+  }, [onEnded])
+
+  // Crear el elemento de audio (solo al cambiar de canción).
+  useEffect(() => {
+    if (!src) {
+      audioRef.current?.pause()
+      audioRef.current = null
+      setDuration(0)
+      setBuffered(0)
+      setError(null)
+      return
+    }
+
     const audio = new Audio()
     audio.crossOrigin = 'anonymous'
-    audio.preload = 'metadata'
+    audio.preload = 'auto'
     audio.src = src
+    // Algunos navegadores móviles requieren que el elemento esté en el DOM.
+    audio.style.display = 'none'
+    document.body.appendChild(audio)
     audioRef.current = audio
 
+    setDuration(0)
+    setBuffered(0)
+    setError(null)
+
     const handleLoadedMetadata = () => setDuration(audio.duration)
-    const handleTimeUpdate = () => {
-      if (isSeeking.current) return
-      onTimeUpdate(audio.currentTime)
-      lastReportedPosition.current = audio.currentTime
-    }
+    const handleTimeUpdate = () => onTimeUpdateRef.current(audio.currentTime)
     const handleProgress = () => {
       if (audio.buffered.length > 0) {
         setBuffered(audio.buffered.end(audio.buffered.length - 1))
       }
     }
-    const handleEnded = () => onEnded()
-    const handleError = () => setError(audio.error?.message ?? 'Audio error')
+    const handleEnded = () => onEndedRef.current()
+    const handlePlaying = () => setError(null)
+    const handleError = () => setError(audio.error?.message ?? 'No se pudo cargar el audio')
 
     audio.addEventListener('loadedmetadata', handleLoadedMetadata)
     audio.addEventListener('timeupdate', handleTimeUpdate)
     audio.addEventListener('progress', handleProgress)
     audio.addEventListener('ended', handleEnded)
+    audio.addEventListener('playing', handlePlaying)
     audio.addEventListener('error', handleError)
 
     return () => {
@@ -56,64 +82,49 @@ export function useSyncedAudio({
       audio.removeEventListener('timeupdate', handleTimeUpdate)
       audio.removeEventListener('progress', handleProgress)
       audio.removeEventListener('ended', handleEnded)
+      audio.removeEventListener('playing', handlePlaying)
       audio.removeEventListener('error', handleError)
       audio.pause()
-      audio.src = ''
+      audio.removeAttribute('src')
+      audio.load()
+      audio.remove()
+      if (audioRef.current === audio) audioRef.current = null
     }
-  }, [src, onTimeUpdate, onEnded])
+  }, [src])
 
-  // Sync with host state
+  // Sincronizar con el estado del host.
   useEffect(() => {
     const audio = audioRef.current
-    if (!audio) return
+    if (!audio || !src) return
 
-    // Clear any pending sync
-    if (syncTimeoutRef.current) {
-      clearTimeout(syncTimeoutRef.current)
-    }
-
-    const seekThreshold = 0.5 // seconds
+    const canSeek = audio.readyState >= 1
     const positionDiff = Math.abs(audio.currentTime - targetPosition)
+    const threshold = targetPlaying ? 1.2 : 0.4
 
     if (targetPlaying) {
-      if (!audio.paused) {
-        // Already playing - check if we need to sync
-        if (positionDiff > seekThreshold) {
-          isSeeking.current = true
-          audio.currentTime = targetPosition
-          isSeeking.current = false
-        }
-      } else {
-        // Need to start playing
-        isSeeking.current = true
-        audio.currentTime = targetPosition
-        isSeeking.current = false
+      if (audio.paused) {
+        if (canSeek) audio.currentTime = targetPosition
         audio.play().catch((e) => {
           console.warn('[LAN Client] Autoplay prevented', e)
-          setError('Tap to play')
+          setError('Tocá para reproducir')
         })
-      }
-    } else {
-      // Should be paused
-      if (!audio.paused) {
-        audio.pause()
-      } else if (positionDiff > seekThreshold) {
-        // Sync position even when paused
-        isSeeking.current = true
+      } else if (canSeek && positionDiff > threshold) {
         audio.currentTime = targetPosition
-        isSeeking.current = false
       }
+    } else if (!audio.paused) {
+      audio.pause()
+    } else if (canSeek && positionDiff > threshold) {
+      audio.currentTime = targetPosition
     }
-  }, [targetPosition, targetPlaying, src])
+  }, [src, targetPosition, targetPlaying])
 
   const seek = useCallback((position: number) => {
     const audio = audioRef.current
     if (!audio) return
-    isSeeking.current = true
-    audio.currentTime = Math.max(0, Math.min(position, audio.duration || position))
-    isSeeking.current = false
-    onTimeUpdate(audio.currentTime)
-  }, [onTimeUpdate])
+    const max = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : position
+    audio.currentTime = Math.max(0, Math.min(position, max))
+    onTimeUpdateRef.current(audio.currentTime)
+  }, [])
 
   const play = useCallback(() => audioRef.current?.play(), [])
   const pause = useCallback(() => audioRef.current?.pause(), [])

@@ -71,7 +71,7 @@ export function LanSessionButton() {
         <div
           role="dialog"
           aria-label="Sesión en red"
-          className="animate-slide-up absolute right-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-xl border border-ink-600 bg-ink-850/95 shadow-2xl shadow-black/60 backdrop-blur-md"
+          className="animate-slide-up absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-ink-600 bg-ink-850/95 shadow-2xl shadow-black/60 backdrop-blur-md"
         >
           <LanSessionPanel
             isOpen={true}

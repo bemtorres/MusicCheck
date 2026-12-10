@@ -294,14 +294,19 @@ async function main() {
     'getSongPlaylists',
     'getStats',
     'lanInfo',
+    'lanResolveRequest',
+    'lanSetMode',
     'lanSetPlaylist',
     'lanStart',
     'lanStop',
+    'lanUpdateState',
     'listArtists',
     'listPlaylistSongs',
     'listPlaylists',
     'listRoots',
     'listSongs',
+    'onLanControl',
+    'onLanSessionUpdate',
     'onScanProgress',
     'onTrayCommand',
     'removeSongFromPlaylist',
@@ -410,6 +415,7 @@ async function main() {
       fullStatus: full.status,
       fullType: full.headers.get('content-type'),
       fullLength: Number(full.headers.get('content-length')),
+      allowOrigin: full.headers.get('access-control-allow-origin'),
       rangeStatus: ranged.status,
       contentRange: ranged.headers.get('content-range'),
       outsideStatus: outside.status,
@@ -417,6 +423,7 @@ async function main() {
   })()`)
   assert.equal(media.fullStatus, 200, 'media:// debe servir el archivo')
   assert.equal(media.fullType, 'audio/wav')
+  assert.equal(media.allowOrigin, '*', 'media:// debe permitir CORS para Web Audio')
   assert.ok(media.fullLength > 44)
   assert.equal(media.rangeStatus, 206, 'debe soportar Range para hacer seek')
   assert.match(media.contentRange ?? '', /^bytes 0-99\/\d+$/)
@@ -452,7 +459,11 @@ async function main() {
   assert.equal(cover.imageLoaded, true, 'Chromium debe poder pintar media://cover')
 
   const playback = await evaluate(`(async () => {
-    const audio = new Audio('media://local/' + encodeURIComponent(${JSON.stringify(targetSong.file_path)}))
+    const audio = new Audio()
+    // Igual que el reproductor real: sin crossOrigin, Chromium silencia el
+    // audio al conectarlo a Web Audio (ecualizador/visualizador).
+    audio.crossOrigin = 'anonymous'
+    audio.src = 'media://local/' + encodeURIComponent(${JSON.stringify(targetSong.file_path)})
     audio.preload = 'metadata'
     audio.volume = 0
     document.body.appendChild(audio)
@@ -475,6 +486,268 @@ async function main() {
   assert.equal(playback.loaded, true, 'Chromium debe cargar metadatos del protocolo media://')
   assert.ok(playback.duration > 1.4)
   assert.equal(playback.played, true, 'el autoplay debe estar permitido')
+
+  // Regresión: el reproductor pasa el <audio> por Web Audio (ecualizador y
+  // visualizador). Si `media://` no es CORS-clean, MediaElementAudioSourceNode
+  // entrega silencio aunque el tema "avance". Medimos señal real en el grafo.
+  const webAudio = await evaluate(`(async () => {
+    const audio = new Audio()
+    audio.crossOrigin = 'anonymous'
+    audio.src = 'media://local/' + encodeURIComponent(${JSON.stringify(targetSong.file_path)})
+    audio.preload = 'auto'
+    document.body.appendChild(audio)
+    const context = new AudioContext()
+    const source = context.createMediaElementSource(audio)
+    const analyser = context.createAnalyser()
+    analyser.fftSize = 2048
+    const mute = context.createGain()
+    mute.gain.value = 0 // silencio audible durante el test, pero señal en el analizador
+    source.connect(analyser)
+    analyser.connect(mute)
+    mute.connect(context.destination)
+    try { await context.resume() } catch { /* la política de autoplay ya está relajada */ }
+    let played = false
+    try { await audio.play(); played = true } catch { played = false }
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    const data = new Float32Array(analyser.fftSize)
+    analyser.getFloatTimeDomainData(data)
+    let peak = 0
+    for (const sample of data) peak = Math.max(peak, Math.abs(sample))
+    const state = context.state
+    audio.pause()
+    audio.remove()
+    await context.close()
+    return { played, peak, state }
+  })()`)
+  assert.equal(webAudio.played, true, 'el test Web Audio debe poder reproducir')
+  assert.equal(webAudio.state, 'running', 'el AudioContext debe estar activo')
+  assert.ok(webAudio.peak > 0.0001, 'Web Audio debe recibir señal (sin silencio por CORS)')
+
+  /* 4c. Sesión LAN: cliente estático, auth WS y puente host ---------------- */
+  const lan = await evaluate(`(async () => {
+    const songs = await window.musiccheck.listSongs({
+      rootPath: ${selector},
+      status: 'all',
+      artistId: null,
+      search: '',
+    })
+    await window.musiccheck.lanSetPlaylist(songs)
+    return await window.musiccheck.lanStart()
+  })()`)
+  assert.ok(lan.port > 0, 'la sesión LAN debe tener puerto')
+  assert.match(lan.code, /^\d{6}$/, 'el código LAN debe ser de 6 dígitos')
+  assert.ok(lan.url.includes(`code=${lan.code}`), 'la URL del QR debe incluir el código')
+
+  const lanOrigin = `http://127.0.0.1:${lan.port}`
+  const lanInfoResponse = await fetch(`${lanOrigin}/lan/info`)
+  assert.equal(lanInfoResponse.status, 200)
+  const lanInfo = await lanInfoResponse.json()
+  assert.equal(lanInfo.code, lan.code)
+  assert.equal(lanInfo.playlist.length, 3)
+  assert.ok(
+    lanInfo.playlist.some((song) => song.lyrics?.includes('Luz de neon')),
+    'la letra editada del host debe compartirse en /lan/info',
+  )
+
+  const clientResponse = await fetch(`${lanOrigin}/lan/client/?code=${lan.code}`)
+  assert.equal(clientResponse.status, 200, 'el cliente LAN debe servirse')
+  const clientHtml = await clientResponse.text()
+  assert.ok(clientHtml.includes('id="root"'), 'el HTML del cliente debe montar React')
+  const clientScriptPath = clientHtml.match(/src="([^"]+\.js)"/)?.[1]
+  const clientStylePath = clientHtml.match(/href="([^"]+\.css)"/)?.[1]
+  assert.ok(
+    clientScriptPath?.startsWith('/lan/client/assets/'),
+    'el HTML debe referenciar assets bajo /lan/client/',
+  )
+  const clientScript = await fetch(new URL(clientScriptPath, lanOrigin))
+  assert.equal(clientScript.status, 200, 'el JS del cliente LAN debe servirse')
+  assert.match(clientScript.headers.get('content-type') ?? '', /javascript/i)
+  const clientStyle = await fetch(new URL(clientStylePath, lanOrigin))
+  assert.equal(clientStyle.status, 200, 'el CSS del cliente LAN debe servirse')
+
+  const audioRange = await fetch(`${lanOrigin}/lan/audio/${lanInfo.playlist[0].id}`, {
+    headers: { Range: 'bytes=0-99' },
+  })
+  assert.equal(audioRange.status, 206, 'el audio LAN debe soportar Range')
+  const coverSongLan = lanInfo.playlist.find((song) => song.coverUrl)
+  if (coverSongLan) {
+    const cover = await fetch(`${lanOrigin}/lan/cover/${coverSongLan.id}`)
+    assert.equal(cover.status, 200, 'la carátula LAN debe servirse')
+  }
+
+  function waitForWsMessage(socket, predicate, label) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        socket.off('message', onMessage)
+        reject(new Error(`Timeout esperando mensaje WS: ${label}`))
+      }, 5000)
+      const onMessage = (data) => {
+        let message
+        try {
+          message = JSON.parse(data.toString())
+        } catch {
+          return
+        }
+        if (!predicate(message)) return
+        clearTimeout(timer)
+        socket.off('message', onMessage)
+        resolve(message)
+      }
+      socket.on('message', onMessage)
+    })
+  }
+
+  const lanSocket = new WebSocket(`ws://127.0.0.1:${lan.port}`)
+  const welcome = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Timeout esperando welcome LAN')), 5000)
+    lanSocket.on('open', () => {
+      lanSocket.send(
+        JSON.stringify({ type: 'hello', version: 2, role: 'client', code: lan.code }),
+      )
+    })
+    const onMessage = (data) => {
+      const message = JSON.parse(data.toString())
+      if (message.type === 'hello') return
+      if (message.type === 'welcome') {
+        clearTimeout(timer)
+        lanSocket.off('message', onMessage)
+        resolve(message)
+      } else if (message.type === 'error') {
+        clearTimeout(timer)
+        lanSocket.off('message', onMessage)
+        reject(new Error(message.message))
+      }
+    }
+    lanSocket.on('message', onMessage)
+    lanSocket.on('error', reject)
+  })
+  assert.equal(welcome.playlist.length, 3, 'el cliente debe recibir la cola del host')
+  assert.ok(
+    welcome.playlist.some((song) => song.lyrics?.includes('Luz de neon')),
+    'el cliente debe recibir la letra para poder seguirla',
+  )
+
+  const hostStatePromise = waitForWsMessage(
+    lanSocket,
+    (message) => message.type === 'state' && message.playing === true,
+    'estado del host',
+  )
+  await evaluate(`window.musiccheck.lanUpdateState({
+    position: 0.75,
+    playing: true,
+    index: 0,
+    songId: ${lanInfo.playlist[0].id},
+    duration: ${lanInfo.playlist[0].duration},
+  })`)
+  const hostState = await hostStatePromise
+  assert.equal(hostState.index, 0)
+  assert.ok(hostState.position >= 0.75, 'el estado del host debe llegar a los clientes')
+
+  await evaluate(`(() => {
+    window.__lanControls = []
+    window.__lanUnsub?.()
+    window.__lanUnsub = window.musiccheck.onLanControl((control) => {
+      window.__lanControls.push(control)
+    })
+    return true
+  })()`)
+
+  const pausedStatePromise = waitForWsMessage(
+    lanSocket,
+    (message) => message.type === 'state' && message.playing === false,
+    'estado pausado',
+  )
+  lanSocket.send(JSON.stringify({ type: 'control', action: 'pause', serverTime: 0 }))
+  const forwardedControl = await waitFor(
+    `(window.__lanControls ?? []).some((control) => control.action === 'pause')
+      ? window.__lanControls.find((control) => control.action === 'pause')
+      : null`,
+    'control del cliente hacia el host',
+  )
+  assert.equal(forwardedControl.action, 'pause')
+  const pausedState = await pausedStatePromise
+  assert.equal(pausedState.playing, false)
+
+  /* 4d. Modo solicitudes: pedidos, votos y aprobación ----------------------- */
+  await evaluate(`(() => {
+    window.__lanSessionUpdates = []
+    window.__lanSessionUnsub?.()
+    window.__lanSessionUnsub = window.musiccheck.onLanSessionUpdate((update) => {
+      window.__lanSessionUpdates.push(update)
+    })
+    return true
+  })()`)
+
+  const modeMessagePromise = waitForWsMessage(
+    lanSocket,
+    (message) => message.type === 'session-mode' && message.mode === 'requests',
+    'cambio a modo solicitudes',
+  )
+  await evaluate(`window.musiccheck.lanSetMode('requests')`)
+  const modeMessage = await modeMessagePromise
+  assert.equal(modeMessage.mode, 'requests')
+
+  const requestedSong = lanInfo.playlist[1]
+  const requestsMessagePromise = waitForWsMessage(
+    lanSocket,
+    (message) =>
+      message.type === 'requests' &&
+      message.requests.some((request) => request.songId === requestedSong.id),
+    'pedido del invitado',
+  )
+  lanSocket.send(JSON.stringify({ type: 'request', songId: requestedSong.id }))
+  const requestsMessage = await requestsMessagePromise
+  const firstRequest = requestsMessage.requests.find(
+    (request) => request.songId === requestedSong.id,
+  )
+  assert.ok(firstRequest, 'el pedido debe llegar a la sala')
+  assert.equal(firstRequest.requestedBy.startsWith('Invitado'), true)
+
+  const sessionUpdate = await waitFor(
+    `(window.__lanSessionUpdates ?? []).some((update) =>
+      update.requests.some((request) => request.songId === ${requestedSong.id}))
+      ? window.__lanSessionUpdates.find((update) =>
+          update.requests.some((request) => request.songId === ${requestedSong.id}))
+      : null`,
+    'pedido en el panel del host',
+  )
+  assert.equal(sessionUpdate.mode, 'requests')
+
+  // En modo solicitudes un invitado no puede cambiar la reproducción.
+  const blockedPromise = waitForWsMessage(
+    lanSocket,
+    (message) => message.type === 'error',
+    'control bloqueado en modo solicitudes',
+  )
+  lanSocket.send(JSON.stringify({ type: 'control', action: 'play', serverTime: 0 }))
+  const blocked = await blockedPromise
+  assert.match(blocked.message, /solicitudes/i)
+
+  const approvedStatePromise = waitForWsMessage(
+    lanSocket,
+    (message) => message.type === 'state' && message.index === 1,
+    'reproducción del pedido aprobado',
+  )
+  await evaluate(
+    `window.musiccheck.lanResolveRequest(${JSON.stringify(firstRequest.id)}, 'play')`,
+  )
+  const approvedState = await approvedStatePromise
+  assert.equal(approvedState.index, 1, 'aprobar un pedido debe saltar a ese tema')
+
+  await evaluate(`window.musiccheck.lanSetMode('live')`)
+  await evaluate(`(() => {
+    window.__lanSessionUnsub?.()
+    window.__lanSessionUnsub = null
+    return true
+  })()`)
+
+  lanSocket.close()
+  await evaluate(`(async () => {
+    window.__lanUnsub?.()
+    window.__lanUnsub = null
+    await window.musiccheck.lanStop()
+    return true
+  })()`)
 
   /* 5. UI: recarga, filas, filtros y autosave ------------------------------ */
   await send('Page.reload', { ignoreCache: true })

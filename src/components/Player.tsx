@@ -11,6 +11,7 @@ import {
   VolumeX,
   SlidersHorizontal,
 } from 'lucide-react'
+import type { LanHostState } from '@shared/lan-protocol'
 import { errorMessage, formatBitrate, formatDuration } from '@/lib/format'
 import { toMediaUrl } from '@/lib/media'
 import { useLibrary } from '@/state/LibraryContext'
@@ -34,7 +35,10 @@ export function Player() {
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const trackRef = useRef(track)
+  const queueRef = useRef(queue)
   const previousVolumeRef = useRef(0.8)
+  const lastLanPlaylistSignatureRef = useRef('')
+  const lastLanReportRef = useRef(0)
 
   // Web Audio API refs
   const audioContextRef = useRef<AudioContext | null>(null)
@@ -81,6 +85,10 @@ export function Player() {
 
       const sourceNode = audioContext.createMediaElementSource(audioRef.current)
       sourceNodeRef.current = sourceNode
+
+      // El volumen lo controla el GainNode; el elemento debe quedar a 1 para
+      // no atenuar dos veces la señal.
+      audioRef.current.volume = 1
 
       const analyser = audioContext.createAnalyser()
       analyser.fftSize = 64
@@ -326,9 +334,13 @@ export function Player() {
       window.removeEventListener('keydown', resume, true)
     }
   }, [])
-  // Asegurar grafo + reanudar AudioContext (debe llamarse en gesto de usuario).
+  // Web Audio solo se necesita para el ecualizador o el visualizador. Mientras
+  // ambos estén apagados usamos el audio nativo del <audio>: es más robusto y
+  // evita que un AudioContext suspendido deje la canción muda.
+  const graphRequested = eqState.enabled || rhythmEnabled
+
   const ensureAudioGraph = useCallback(async () => {
-    if (!audioGraphInitializedRef.current) {
+    if (graphRequested && !audioGraphInitializedRef.current) {
       initializeAudioGraph()
     }
     const ctx = audioContextRef.current
@@ -336,11 +348,21 @@ export function Player() {
       try {
         await ctx.resume()
       } catch {
-        // Si no se puede reanudar, no bloqueamos la reproducci?n;
-        // en el peor caso sonar? por el grafo cuando el contexto despierte.
+        // Si no se puede reanudar, no bloqueamos la reproducción.
       }
     }
-  }, [initializeAudioGraph])
+  }, [graphRequested, initializeAudioGraph])
+
+  // Si el usuario activa el ecualizador o el visualizador, crear el grafo.
+  useEffect(() => {
+    if (!eqState.enabled && !rhythmEnabled) return
+    if (!audioRef.current) return
+    if (!audioGraphInitializedRef.current) {
+      initializeAudioGraph()
+    }
+    const ctx = audioContextRef.current
+    if (ctx?.state === 'suspended') void ctx.resume().catch(() => {})
+  }, [eqState.enabled, rhythmEnabled, initializeAudioGraph])
 
   const togglePlay = useCallback(async () => {
     const audio = audioRef.current
@@ -388,6 +410,133 @@ export function Player() {
   const goNext = useCallback(() => goToOffset(1), [goToOffset])
   const goPrevious = useCallback(() => goToOffset(-1), [goToOffset])
 
+  /* -------------------------- Puente host LAN ---------------------------- */
+
+  useEffect(() => {
+    queueRef.current = queue
+  }, [queue])
+
+  // Comparte la cola visible del host (más el tema actual si quedó fuera por
+  // algún filtro) para que los índices de los clientes coincidan.
+  const syncLanPlaylist = useCallback(() => {
+    const currentQueue = queueRef.current
+    const current = trackRef.current
+    const shareSongs =
+      current && !currentQueue.some((song) => song.id === current.id)
+        ? [...currentQueue, current]
+        : currentQueue
+    if (shareSongs.length === 0) return
+
+    const signature = shareSongs.map((song) => song.id).join(',')
+    if (signature === lastLanPlaylistSignatureRef.current) return
+    lastLanPlaylistSignatureRef.current = signature
+    void window.musiccheck.lanSetPlaylist(shareSongs).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    syncLanPlaylist()
+  }, [queue, track, syncLanPlaylist])
+
+  useEffect(() => {
+    const handler = () => {
+      // La sesión acaba de arrancar: forzar un refresco aunque la cola no cambie.
+      lastLanPlaylistSignatureRef.current = ''
+      syncLanPlaylist()
+    }
+    window.addEventListener('musiccheck-lan-started', handler)
+    return () => window.removeEventListener('musiccheck-lan-started', handler)
+  }, [syncLanPlaylist])
+
+  const reportLanState = useCallback(() => {
+    const audio = audioRef.current
+    const current = trackRef.current
+    if (!audio || !current) return
+
+    const currentQueue = queueRef.current
+    const index = currentQueue.findIndex((song) => song.id === current.id)
+    const state: LanHostState = {
+      position: audio.currentTime || 0,
+      playing: !audio.paused,
+      index: index >= 0 ? index : 0,
+      songId: current.id,
+      duration:
+        Number.isFinite(audio.duration) && audio.duration > 0
+          ? audio.duration
+          : current.duration_sec,
+    }
+    void window.musiccheck.lanUpdateState(state).catch(() => {})
+  }, [])
+
+  const reportLanStateThrottled = useCallback(() => {
+    const now = Date.now()
+    if (now - lastLanReportRef.current < 500) return
+    lastLanReportRef.current = now
+    reportLanState()
+  }, [reportLanState])
+
+  // Cualquier cambio de pista o de play/pausa se refleja al instante.
+  useEffect(() => {
+    reportLanState()
+  }, [isPlaying, trackId, reportLanState])
+
+  // Controles enviados por los clientes de la sesión LAN.
+  useEffect(() => {
+    return window.musiccheck.onLanControl((control) => {
+      const audio = audioRef.current
+      const current = trackRef.current
+      if (!audio) return
+
+      if (control.action === 'play') {
+        if (!current) {
+          const first = queueRef.current.find((song) => !song.missing)
+          if (first) playSong(first)
+          else reportLanState()
+          return
+        }
+        if (current.missing) {
+          reportLanState()
+          return
+        }
+        void ensureAudioGraph()
+          .then(() => audio.play())
+          .then(() => reportLanState())
+          .catch((error) => setPlaybackError(errorMessage(error)))
+      } else if (control.action === 'pause') {
+        audio.pause()
+        reportLanState()
+      } else if (control.action === 'seek') {
+        const target = typeof control.position === 'number' ? control.position : 0
+        if (Number.isFinite(target)) {
+          const max =
+            Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : target
+          audio.currentTime = Math.max(0, Math.min(target, max))
+          setCurrentTime(audio.currentTime)
+          reportLanState()
+        }
+      } else if (control.action === 'select') {
+        const currentQueue = queueRef.current
+        const song = typeof control.index === 'number' ? currentQueue[control.index] : undefined
+        if (!song || song.missing) {
+          reportLanState()
+          return
+        }
+
+        if (current?.id === song.id) {
+          audio.currentTime = 0
+          void ensureAudioGraph()
+            .then(() => audio.play())
+            .catch((error) => setPlaybackError(errorMessage(error)))
+        } else {
+          playSong(song)
+        }
+      } else if (control.action === 'next') {
+        goNext()
+      } else if (control.action === 'prev') {
+        goPrevious()
+      }
+    })
+  }, [ensureAudioGraph, goNext, goPrevious, playSong, reportLanState])
+
   useEffect(() => {
     if (playSignal === 0) return
     const audio = audioRef.current
@@ -433,6 +582,7 @@ export function Player() {
     const audio = audioRef.current
     if (audio) audio.currentTime = value
     setCurrentTime(value)
+    reportLanState()
   }
 
   const handleEnded = () => {
@@ -484,14 +634,18 @@ export function Player() {
 
   return (
     <div className="shrink-0 border-t border-ink-700 bg-ink-900/95 px-4 py-3 backdrop-blur neon-panel">
+      {/* crossOrigin es necesario para que Web Audio (ecualizador/visualizador)
+          no silencie el audio: fuerza una petición CORS a media:// (ver electron/media.ts). */}
       <audio
         ref={audioRef}
         preload="metadata"
+        crossOrigin="anonymous"
         className="hidden"
         onTimeUpdate={(event) => {
           const audio = event.currentTarget
           setCurrentTime(audio.currentTime)
           if (Number.isFinite(audio.duration) && audio.duration > 0) setDuration(audio.duration)
+          reportLanStateThrottled()
         }}
         onLoadedMetadata={(event) => {
           if (Number.isFinite(event.currentTarget.duration)) {

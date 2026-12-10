@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import type { LanMessage, ClientState, ChatMessage } from '../types'
+import { LAN_PROTOCOL_VERSION } from '@shared/lan-protocol'
+import type { LanControlAction, LanMessage, ClientState, ChatMessage } from '../types'
 
 const RECONNECT_DELAY = 3000
 const PING_INTERVAL = 15000
@@ -18,6 +19,9 @@ export function useLanConnection(serverUrl: string, code: string, userName: stri
     position: 0,
     duration: 0,
     playing: false,
+    mode: 'live',
+    requests: [],
+    clientName: '',
     serverTimeOffset: 0,
     hostName: '',
     clients: [],
@@ -26,7 +30,7 @@ export function useLanConnection(serverUrl: string, code: string, userName: stri
   })
 
   const connect = useCallback(() => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) return
+    if (wsRef.current) return
 
     try {
       const ws = new WebSocket(serverUrl.replace(/^http/, 'ws'))
@@ -34,7 +38,15 @@ export function useLanConnection(serverUrl: string, code: string, userName: stri
 
       ws.onopen = () => {
         setState((s) => ({ ...s, connected: true, error: null }))
-        ws.send(JSON.stringify({ type: 'hello', version: 1, role: 'client', code }))
+        ws.send(
+          JSON.stringify({
+            type: 'hello',
+            version: LAN_PROTOCOL_VERSION,
+            role: 'client',
+            code,
+            name: userName,
+          }),
+        )
       }
 
       ws.onmessage = (event) => {
@@ -46,8 +58,14 @@ export function useLanConnection(serverUrl: string, code: string, userName: stri
         }
       }
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
+        // Si el socket ya no es el actual (desconexión manual o cambio de
+        // código) no hay que reconectar: evita conexiones fantasma.
+        if (wsRef.current !== ws) return
+        wsRef.current = null
         setState((s) => ({ ...s, connected: false, authenticated: false }))
+        // Código incorrecto / host duplicado: no tiene sentido reconectar en loop.
+        if (event.code === 4001 || event.code === 4003) return
         scheduleReconnect()
       }
 
@@ -74,6 +92,7 @@ export function useLanConnection(serverUrl: string, code: string, userName: stri
       switch (msg.type) {
         case 'welcome': {
           const currentSong = msg.playlist[msg.currentIndex]
+          const serverTimeOffset = msg.serverTime ? Date.now() - msg.serverTime : s.serverTimeOffset
           return {
             ...s,
             authenticated: true,
@@ -88,10 +107,13 @@ export function useLanConnection(serverUrl: string, code: string, userName: stri
             },
             playlist: msg.playlist,
             currentIndex: msg.currentIndex,
-            position: msg.serverTime ? 0 : 0,
-            duration: currentSong?.duration ?? 0,
-            playing: false,
-            serverTimeOffset: msg.serverTime ? Date.now() - msg.serverTime : 0,
+            position: msg.position ?? 0,
+            duration: msg.duration || currentSong?.duration || 0,
+            playing: msg.playing ?? false,
+            mode: msg.mode ?? 'live',
+            requests: msg.requests ?? [],
+            clientName: msg.clientName ?? userName,
+            serverTimeOffset,
             hostName: msg.hostName,
             clients: [],
             error: null,
@@ -99,29 +121,43 @@ export function useLanConnection(serverUrl: string, code: string, userName: stri
         }
         case 'state': {
           const currentSong = s.playlist[msg.index]
+          const serverTimeOffset = s.serverTimeOffset || (msg.serverTime ? Date.now() - msg.serverTime : 0)
+          // Compensa el tiempo transcurrido desde que el host envió su posición.
+          const elapsedMs =
+            msg.playing && serverTimeOffset > 0
+              ? Math.max(0, Date.now() - serverTimeOffset - msg.serverTime)
+              : 0
+          const position = msg.position + elapsedMs / 1000
+          const duration = msg.duration || currentSong?.duration || 0
+
           return {
             ...s,
             currentIndex: msg.index,
-            position: msg.position,
-            duration: currentSong?.duration ?? 0,
+            position: duration > 0 ? Math.min(position, duration) : position,
+            duration,
             playing: msg.playing,
-            serverTimeOffset: msg.serverTime ? Date.now() - msg.serverTime : s.serverTimeOffset,
+            serverTimeOffset,
           }
         }
         case 'playlist': {
           const currentSong = msg.songs[msg.currentIndex]
+          const changed = s.playlist[s.currentIndex]?.id !== currentSong?.id
           return {
             ...s,
             playlist: msg.songs,
             currentIndex: msg.currentIndex,
-            position: 0,
-            duration: currentSong?.duration ?? 0,
-            playing: false,
+            position: changed ? 0 : s.position,
+            duration: currentSong?.duration || 0,
           }
         }
         case 'control': {
-          // Host echoes control back as state, but we can show immediate feedback
           return s
+        }
+        case 'session-mode': {
+          return { ...s, mode: msg.mode }
+        }
+        case 'requests': {
+          return { ...s, requests: msg.requests }
         }
         case 'chat': {
           const chatMsg: ChatMessage = {
@@ -156,15 +192,34 @@ export function useLanConnection(serverUrl: string, code: string, userName: stri
   }, [])
 
   const sendControl = useCallback(
-    (action: 'play' | 'pause' | 'seek' | 'next' | 'prev', position?: number) => {
+    (
+      action: LanControlAction,
+      payload?: { position?: number; index?: number; songId?: number | null },
+    ) => {
       send({
         type: 'control',
         action,
-        position,
+        position: payload?.position,
+        index: payload?.index,
+        songId: payload?.songId,
         serverTime: Date.now() - state.serverTimeOffset,
       })
     },
-    [send, state.serverTimeOffset]
+    [send, state.serverTimeOffset],
+  )
+
+  const sendRequest = useCallback(
+    (songId: number) => {
+      send({ type: 'request', songId })
+    },
+    [send],
+  )
+
+  const sendVote = useCallback(
+    (requestId: string) => {
+      send({ type: 'vote', requestId })
+    },
+    [send],
   )
 
   const sendChat = useCallback(
@@ -186,7 +241,7 @@ export function useLanConnection(serverUrl: string, code: string, userName: stri
         ],
       }))
     },
-    [send, userName]
+    [send, userName],
   )
 
   const disconnect = useCallback(() => {
@@ -214,11 +269,13 @@ export function useLanConnection(serverUrl: string, code: string, userName: stri
     }
   }, [state.connected, send])
 
-  // Auto-connect
+  // Auto-connect cuando ya hay código (el QR lo incluye). Si no hay código,
+  // esperamos a que ConnectionScreen lo reciba manualmente.
   useEffect(() => {
+    if (!code) return
     connect()
     return () => disconnect()
-  }, [connect, disconnect])
+  }, [code, connect, disconnect])
 
-  return { state, sendControl, sendChat, connect, disconnect }
+  return { state, sendControl, sendRequest, sendVote, sendChat, connect, disconnect }
 }

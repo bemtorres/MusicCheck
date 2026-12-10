@@ -345,6 +345,36 @@ export const EN: Record<string, string> = {
   Sistema: 'System',
   'Los datos y las carátulas se guardan en este equipo; el audio nunca sale del disco.':
     'Data and covers are stored on this device; audio never leaves the disk.',
+  /* ------------------------------ LAN session ------------------------------ */
+  'Sesión en red': 'LAN session',
+  'Escanea para unirte': 'Scan to join',
+  'Clientes conectados': 'Connected clients',
+  'Canciones en cola': 'Tracks in queue',
+  'Código de acceso': 'Access code',
+  'URL de la sesión': 'Session URL',
+  'Iniciar sesión': 'Start session',
+  'Detener sesión': 'Stop session',
+  'Modo de la sesión': 'Session mode',
+  'En vivo': 'Live',
+  Solicitudes: 'Requests',
+  'Los invitados controlan play, pausa y saltos': 'Guests control play, pause and skips',
+  'Los invitados piden y votan; vos aprobás': 'Guests request and vote; you approve',
+  'Pedidos de la sala': 'Room requests',
+  'Todavía no hay pedidos. Los invitados pueden pedir temas desde su celular.':
+    'No requests yet. Guests can request tracks from their phone.',
+  'Todavía no hay pedidos. Tocá un tema de la lista para pedirlo.':
+    'No requests yet. Tap a track in the list to request it.',
+  'pedido por {name}': 'requested by {name}',
+  'voto(s)': 'vote(s)',
+  'Reproducir ahora': 'Play now',
+  Rechazar: 'Reject',
+  'Modo solicitudes activado: los invitados pueden pedir temas':
+    'Requests mode on: guests can request tracks',
+  'Modo en vivo activado: los invitados pueden controlar la reproducción':
+    'Live mode on: guests can control playback',
+  'No se pudo cambiar el modo: {error}': 'Could not change mode: {error}',
+  'No se pudo resolver el pedido: {error}': 'Could not resolve the request: {error}',
+  'Tocá para reproducir': 'Tap to play',
 }
 
 export const PT: Record<string, string> = {
@@ -689,4 +719,34 @@ export const PT: Record<string, string> = {
   Sistema: 'Sistema',
   'Los datos y las carátulas se guardan en este equipo; el audio nunca sale del disco.':
     'Os dados e as capas são salvos neste dispositivo; o áudio nunca sai do disco.',
+  /* ------------------------------ LAN session ------------------------------ */
+  'Sesión en red': 'Sessão na rede',
+  'Escanea para unirte': 'Escaneie para entrar',
+  'Clientes conectados': 'Clientes conectados',
+  'Canciones en cola': 'Faixas na fila',
+  'Código de acceso': 'Código de acesso',
+  'URL de la sesión': 'URL da sessão',
+  'Iniciar sesión': 'Iniciar sessão',
+  'Detener sesión': 'Encerrar sessão',
+  'Modo de la sesión': 'Modo da sessão',
+  'En vivo': 'Ao vivo',
+  Solicitudes: 'Solicitações',
+  'Los invitados controlan play, pausa y saltos': 'Os convidados controlam play, pausa e saltos',
+  'Los invitados piden y votan; vos aprobás': 'Os convidados pedem e votam; você aprova',
+  'Pedidos de la sala': 'Pedidos da sala',
+  'Todavía no hay pedidos. Los invitados pueden pedir temas desde su celular.':
+    'Ainda não há pedidos. Os convidados podem pedir faixas pelo celular.',
+  'Todavía no hay pedidos. Tocá un tema de la lista para pedirlo.':
+    'Ainda não há pedidos. Toque uma faixa da lista para pedir.',
+  'pedido por {name}': 'pedido por {name}',
+  'voto(s)': 'voto(s)',
+  'Reproducir ahora': 'Reproduzir agora',
+  Rechazar: 'Rejeitar',
+  'Modo solicitudes activado: los invitados pueden pedir temas':
+    'Modo solicitações ativado: os convidados podem pedir faixas',
+  'Modo en vivo activado: los invitados pueden controlar la reproducción':
+    'Modo ao vivo ativado: os convidados podem controlar a reprodução',
+  'No se pudo cambiar el modo: {error}': 'Não foi possível mudar o modo: {error}',
+  'No se pudo resolver el pedido: {error}': 'Não foi possível resolver o pedido: {error}',
+  'Tocá para reproducir': 'Toque para reproduzir',
 }

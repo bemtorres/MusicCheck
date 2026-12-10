@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { MusicCheckApi } from '../shared/api'
 import { IPC } from '../shared/ipc'
+import type { LanRemoteControl, LanSessionUpdate } from '../shared/lan-protocol'
 import type { ScanProgress, TrayCommand } from '../shared/types'
 
 /**
@@ -65,6 +66,24 @@ const api: MusicCheckApi = {
   lanStop: () => ipcRenderer.invoke(IPC.lanStop),
   lanInfo: () => ipcRenderer.invoke(IPC.lanInfo),
   lanSetPlaylist: (songs) => ipcRenderer.invoke(IPC.lanSetPlaylist, songs),
+  lanSetMode: (mode) => ipcRenderer.invoke(IPC.lanSetMode, mode),
+  lanResolveRequest: (requestId, action) =>
+    ipcRenderer.invoke(IPC.lanResolveRequest, requestId, action),
+  lanUpdateState: (state) => ipcRenderer.invoke(IPC.lanUpdateState, state),
+  onLanControl: (callback) => {
+    const listener = (_event: IpcRendererEvent, control: LanRemoteControl) => callback(control)
+    ipcRenderer.on(IPC.lanControl, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC.lanControl, listener)
+    }
+  },
+  onLanSessionUpdate: (callback) => {
+    const listener = (_event: IpcRendererEvent, update: LanSessionUpdate) => callback(update)
+    ipcRenderer.on(IPC.lanSessionUpdate, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC.lanSessionUpdate, listener)
+    }
+  },
 
   getAppInfo: () => ipcRenderer.invoke(IPC.appInfo),
 }

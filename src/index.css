@@ -398,7 +398,7 @@
   /* ------------------------------ LAN Session ------------------------------ */
 
   .lan-session-panel {
-    @apply animate-slide-up;
+    @apply animate-slide-up max-h-[70vh] overflow-y-auto;
   }
 
   .lan-session-header {
@@ -527,6 +527,100 @@
 
   .lan-stop-btn {
     @apply w-full;
+  }
+
+  /* Modo en vivo / solicitudes */
+  .lan-mode-section {
+    @apply space-y-2;
+  }
+
+  .lan-mode-label {
+    @apply block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-mist-500;
+  }
+
+  .lan-mode-toggle {
+    @apply grid grid-cols-2 gap-2;
+  }
+
+  .lan-mode-option {
+    @apply flex items-start gap-2 rounded-lg border border-ink-600 bg-ink-900 px-2.5 py-2 text-left transition hover:border-ink-500 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .lan-mode-option span {
+    @apply flex min-w-0 flex-col;
+  }
+
+  .lan-mode-option strong {
+    @apply text-[12px] font-semibold text-mist-200;
+  }
+
+  .lan-mode-option small {
+    @apply text-[10px] leading-snug text-mist-500;
+  }
+
+  .lan-mode-option.active {
+    @apply border-accent/50 bg-accent/[0.08];
+  }
+
+  .lan-mode-option.active strong {
+    @apply text-accent;
+  }
+
+  .lan-requests-panel {
+    @apply space-y-2 rounded-lg border border-ink-600 bg-ink-900 p-3;
+  }
+
+  .lan-requests-panel-header {
+    @apply flex items-center justify-between;
+  }
+
+  .lan-requests-panel-header h4 {
+    @apply text-[11px] font-semibold uppercase tracking-[0.1em] text-mist-400;
+  }
+
+  .lan-requests-panel-count {
+    @apply rounded-full bg-warn/15 px-2 py-0.5 text-[10.5px] font-semibold text-warn;
+  }
+
+  .lan-requests-empty {
+    @apply text-[11.5px] leading-relaxed text-mist-500;
+  }
+
+  .lan-host-requests {
+    @apply space-y-1.5;
+  }
+
+  .lan-host-request {
+    @apply flex items-center gap-2 rounded-md bg-ink-950/60 px-2 py-1.5;
+  }
+
+  .lan-host-request-info {
+    @apply flex min-w-0 flex-1 flex-col;
+  }
+
+  .lan-host-request-title {
+    @apply truncate text-[12px] font-medium text-mist-200;
+  }
+
+  .lan-host-request-meta {
+    @apply truncate text-[10.5px] text-mist-500;
+  }
+
+  .lan-host-request-actions {
+    @apply flex shrink-0 items-center gap-1;
+  }
+
+  .lan-request-play,
+  .lan-request-reject {
+    @apply inline-flex size-7 items-center justify-center rounded-md border border-ink-600 text-mist-400 transition;
+  }
+
+  .lan-request-play:hover {
+    @apply border-approved/50 bg-approved/10 text-approved;
+  }
+
+  .lan-request-reject:hover {
+    @apply border-danger/50 bg-danger/10 text-danger;
   }
 
   /* LanSessionButton */

@@ -37,6 +37,11 @@ export const IPC = {
   lanStop: 'lan:stop',
   lanInfo: 'lan:info',
   lanSetPlaylist: 'lan:set-playlist',
+  lanSetMode: 'lan:set-mode',
+  lanResolveRequest: 'lan:resolve-request',
+  lanSessionUpdate: 'lan:session-update',
+  lanUpdateState: 'lan:update-state',
+  lanControl: 'lan:control',
 
   appInfo: 'app:info',
 } as const

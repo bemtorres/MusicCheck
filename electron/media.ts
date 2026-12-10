@@ -26,6 +26,20 @@ const COVER_MIME_TYPES: Record<string, string> = {
 const ALLOWED_EXTENSIONS = new Set(Object.keys(AUDIO_MIME_TYPES))
 
 /**
+ * Chromium trata `media://` como un origen distinto al de la app (`file://` o
+ * `http://localhost`). Cuando el <audio> se conecta a Web Audio
+ * (`MediaElementAudioSourceNode`), un recurso cross-origin sin CORS produce
+ * silencio aunque el elemento avance. Estas cabeceras permiten que el audio
+ * sea "CORS-clean" y suene a través del ecualizador/visualizador.
+ */
+const CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+  'Access-Control-Allow-Headers': 'Range, If-Range, Content-Type',
+  'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges, Last-Modified',
+}
+
+/**
  * Debe ejecutarse ANTES de `app.whenReady()`.
  * Registrar `media` como scheme estándar/seguro permite que Chromium lo trate
  * como un origen de confianza y evita "Not allowed to load local resource".
@@ -94,7 +108,7 @@ async function buildFileResponse(
 ): Promise<Response> {
   const fileInfo = await stat(filePath)
   if (!fileInfo.isFile()) {
-    return new Response('Archivo no encontrado', { status: 404 })
+    return new Response('Archivo no encontrado', { status: 404, headers: CORS_HEADERS })
   }
 
   const size = fileInfo.size
@@ -104,7 +118,7 @@ async function buildFileResponse(
   if (range === 'invalid') {
     return new Response(null, {
       status: 416,
-      headers: { 'Content-Range': `bytes */${size}` },
+      headers: { ...CORS_HEADERS, 'Content-Range': `bytes */${size}` },
     })
   }
 
@@ -113,6 +127,7 @@ async function buildFileResponse(
   const status = range ? 206 : 200
 
   const headers: Record<string, string> = {
+    ...CORS_HEADERS,
     'Content-Type': contentType,
     'Content-Length': String(size === 0 ? 0 : end - start + 1),
     'Accept-Ranges': 'bytes',
@@ -143,6 +158,12 @@ export function registerMediaProtocol(): void {
   session.defaultSession.protocol.handle('media', async (request) => {
     try {
       const url = new URL(request.url)
+
+      // Respuesta a preflight CORS (el elemento <audio> con crossOrigin puede
+      // enviar Range, que no es una cabecera "safelisted").
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: CORS_HEADERS })
+      }
 
       // Carátulas cacheadas: media://cover/<hash>.<ext>. Solo se sirve el
       // contenido de userData/covers, nunca rutas arbitrarias.

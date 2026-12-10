@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Music2, PlayCircle, PauseCircle } from 'lucide-react'
-import type { LanSong } from '../types'
+import { Music2, PlayCircle, PauseCircle, Plus, Check, Mic2 } from 'lucide-react'
+import type { LanRequest, LanSessionMode, LanSong } from '../types'
 import { formatDuration } from '../utils/format'
 
 interface PlaylistProps {
@@ -11,6 +11,8 @@ interface PlaylistProps {
   duration: number
   onSelect: (index: number) => void
   coverUrl?: string
+  mode?: LanSessionMode
+  requests?: LanRequest[]
 }
 
 export function Playlist({
@@ -21,10 +23,13 @@ export function Playlist({
   duration,
   onSelect,
   coverUrl,
+  mode = 'live',
+  requests = [],
 }: PlaylistProps) {
   const [expanded, setExpanded] = useState(false)
 
   const currentSong = songs[currentIndex]
+  const requestMode = mode === 'requests'
 
   return (
     <div className="lan-playlist">
@@ -55,28 +60,46 @@ export function Playlist({
       {/* Expanded playlist */}
       {expanded && songs.length > 0 && (
         <ul className="lan-song-list" role="list">
-          {songs.map((song, index) => (
-            <li
-              key={song.id}
-              className={`lan-song-item ${index === currentIndex ? 'playing' : ''}`}
-              onClick={() => onSelect(index)}
-            >
-              <div className="lan-song-index">
-                {index === currentIndex && playing ? (
-                  <PauseCircle size={18} className="lan-playing-indicator" />
-                ) : index === currentIndex ? (
-                  <PlayCircle size={18} className="lan-paused-indicator" />
+          {songs.map((song, index) => {
+            const request = requests.find((item) => item.songId === song.id)
+            return (
+              <li
+                key={song.id}
+                className={`lan-song-item ${index === currentIndex ? 'playing' : ''}`}
+                onClick={() => onSelect(index)}
+              >
+                <div className="lan-song-index">
+                  {index === currentIndex && playing ? (
+                    <PauseCircle size={18} className="lan-playing-indicator" />
+                  ) : index === currentIndex ? (
+                    <PlayCircle size={18} className="lan-paused-indicator" />
+                  ) : (
+                    <span className="lan-track-number">{index + 1}</span>
+                  )}
+                </div>
+                <div className="lan-song-info">
+                  <div className="lan-song-title">{song.title}</div>
+                  <div className="lan-song-artist">{song.artist}</div>
+                </div>
+                {requestMode ? (
+                  <div
+                    className={`lan-request-badge ${request ? 'requested' : ''}`}
+                    title={request ? `${request.voters.length} voto(s)` : 'Pedir este tema'}
+                  >
+                    {request ? <Check size={16} /> : <Plus size={16} />}
+                    {request ? request.voters.length : ''}
+                  </div>
                 ) : (
-                  <span className="lan-track-number">{index + 1}</span>
+                  <div className="lan-song-duration">
+                    {song.lyrics?.trim() ? (
+                      <Mic2 size={12} className="lan-song-mic" aria-label="Tiene letra" />
+                    ) : null}
+                    {formatDuration(song.duration)}
+                  </div>
                 )}
-              </div>
-              <div className="lan-song-info">
-                <div className="lan-song-title">{song.title}</div>
-                <div className="lan-song-artist">{song.artist}</div>
-              </div>
-              <div className="lan-song-duration">{formatDuration(song.duration)}</div>
-            </li>
-          ))}
+              </li>
+            )
+          })}
         </ul>
       )}
     </div>
