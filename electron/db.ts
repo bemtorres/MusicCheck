@@ -14,6 +14,7 @@ import {
   type Root,
   type Song,
   type SongMetadata,
+  type HistoryEntry,
   type SongFilter,
   type SongPatch,
   type SongStatus,
@@ -235,7 +236,6 @@ function migrate(db: Db): void {
           id             INTEGER PRIMARY KEY AUTOINCREMENT,
           artist_id      INTEGER NOT NULL REFERENCES artists(id) ON DELETE RESTRICT,
           title          TEXT NOT NULL,
-          metadata_json  TEXT NOT NULL DEFAULT '{}',
           file_path      TEXT NOT NULL UNIQUE,
           file_name      TEXT NOT NULL,
           duration_sec   REAL NOT NULL DEFAULT 0,
@@ -315,6 +315,23 @@ function migrate(db: Db): void {
     db.transaction(() => {
       db.exec("ALTER TABLE songs ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'")
       db.pragma('user_version = 4')
+    })()
+  }
+
+  if (version < 5) {
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS song_history (
+          id            INTEGER PRIMARY KEY AUTOINCREMENT,
+          song_id       INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+          song_title    TEXT NOT NULL,
+          action        TEXT NOT NULL,
+          snapshot_json TEXT NOT NULL,
+          created_at    TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_song_history_song ON song_history(song_id, created_at DESC);
+      `)
+      db.pragma('user_version = 5')
     })()
   }
 }
@@ -737,11 +754,46 @@ export function listSongs(filter: SongFilter): Song[] {
     params.artistId = filter.artistId
   }
 
+  if (filter.format) {
+    where.push('upper(s.format) = @format')
+    params.format = filter.format.toUpperCase()
+  }
+  if (filter.genre?.trim()) {
+    where.push("lower(s.metadata_json) LIKE @genre")
+    params.genre = `%${filter.genre.trim().toLowerCase()}%`
+  }
+  if (filter.minDurationSec != null) {
+    where.push('s.duration_sec >= @minDurationSec')
+    params.minDurationSec = filter.minDurationSec
+  }
+  if (filter.maxDurationSec != null) {
+    where.push('s.duration_sec <= @maxDurationSec')
+    params.maxDurationSec = filter.maxDurationSec
+  }
+  if (filter.minBitrateKbps != null) {
+    where.push('s.bitrate_kbps >= @minBitrateKbps')
+    params.minBitrateKbps = filter.minBitrateKbps
+  }
+  if (filter.maxBitrateKbps != null) {
+    where.push('s.bitrate_kbps <= @maxBitrateKbps')
+    params.maxBitrateKbps = filter.maxBitrateKbps
+  }
+  if (filter.minScore != null) {
+    where.push('s.score >= @minScore')
+    params.minScore = filter.minScore
+  }
+  if (filter.hasLyrics != null) where.push(filter.hasLyrics ? "length(trim(s.lyrics)) > 0" : "length(trim(s.lyrics)) = 0")
+  if (filter.missing != null) {
+    where.push('s.missing = @missing')
+    params.missing = filter.missing ? 1 : 0
+  }
+
   const search = filter.search.trim().toLowerCase()
   if (search) {
     where.push(
       '(lower(s.title) LIKE @search OR lower(s.lyrics) LIKE @search ' +
-        'OR lower(s.producer_notes) LIKE @search OR lower(a.name) LIKE @search)',
+        'OR lower(s.producer_notes) LIKE @search OR lower(a.name) LIKE @search ' +
+        'OR lower(s.metadata_json) LIKE @search)',
     )
     params.search = `%${search}%`
   }
@@ -852,11 +904,68 @@ export function updateSong(songId: number, patch: SongPatch): Song {
 
   if (sets.length === 0) return existing
 
+  recordSongHistory(existing, patch.metadata ? 'Edición de metadatos' : 'Edición de canción')
+
   sets.push('updated_at = ?')
   values.push(nowIso())
 
   db.prepare(`UPDATE songs SET ${sets.join(', ')} WHERE id = ?`).run(...values, songId)
   return getSong(songId)!
+}
+
+function recordSongHistory(song: Song, action: string): void {
+  const db = getDb()
+  db.prepare(
+    `INSERT INTO song_history (song_id, song_title, action, snapshot_json, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run(song.id, song.title, action, JSON.stringify(song), nowIso())
+  db.prepare(
+    `DELETE FROM song_history WHERE song_id = ? AND id NOT IN
+      (SELECT id FROM song_history WHERE song_id = ? ORDER BY id DESC LIMIT 50)`,
+  ).run(song.id, song.id)
+}
+
+export function listSongHistory(songId: number): HistoryEntry[] {
+  return getDb().prepare(
+    `SELECT id, song_id, song_title, action, created_at
+     FROM song_history WHERE song_id = ? ORDER BY id DESC LIMIT 50`,
+  ).all(songId) as HistoryEntry[]
+}
+
+export function undoSong(songId: number): Song {
+  const db = getDb()
+  const row = db.prepare(
+    'SELECT id, snapshot_json FROM song_history WHERE song_id = ? ORDER BY id DESC LIMIT 1',
+  ).get(songId) as { id: number; snapshot_json: string } | undefined
+  if (!row) throw new Error('No hay cambios para deshacer')
+
+  const snapshot = JSON.parse(row.snapshot_json) as Song
+  db.transaction(() => {
+    db.prepare(
+      `UPDATE songs SET artist_id = ?, title = ?, metadata_json = ?, status = ?, score = ?,
+       lyrics = ?, producer_notes = ?, checklist_json = ?, cover_path = ?, updated_at = ?
+       WHERE id = ?`,
+    ).run(
+      snapshot.artist_id, snapshot.title, JSON.stringify(snapshot.metadata), snapshot.status,
+      snapshot.score, snapshot.lyrics, snapshot.producer_notes, JSON.stringify(snapshot.checklist),
+      snapshot.cover_path, nowIso(), songId,
+    )
+    db.prepare('DELETE FROM song_history WHERE id = ?').run(row.id)
+  })()
+
+  const restored = getSong(songId)
+  if (!restored) throw new Error('Canción no encontrada después de deshacer')
+  return restored
+}
+
+export function updateSongCover(songId: number, coverPath: string | null): Song {
+  const song = getSong(songId)
+  if (!song) throw new Error('Canción no encontrada')
+  recordSongHistory(song, coverPath ? 'Cambio de carátula' : 'Eliminación de carátula')
+  getDb().prepare('UPDATE songs SET cover_path = ?, updated_at = ? WHERE id = ?').run(coverPath, nowIso(), songId)
+  const updated = getSong(songId)
+  if (!updated) throw new Error('Canción no encontrada después de actualizar la carátula')
+  return updated
 }
 
 export function getStats(rootPath: string | null): LibraryStats {

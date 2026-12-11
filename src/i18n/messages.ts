@@ -249,6 +249,24 @@ export const EN: Record<string, string> = {
   'Observaciones técnicas: afinación, comping, ruido, dinámica, referencias de mezcla…':
     'Technical notes: tuning, comping, noise, dynamics, mix references…',
 
+  /* ------------------------------ MetadataTab ----------------------------- */
+  'Metadatos musicales': 'Music metadata',
+  Álbum: 'Album',
+  'Artista del álbum': 'Album artist',
+  Año: 'Year',
+  Compositor: 'Composer',
+  'Pista / disco': 'Track / disc',
+  Comentario: 'Comment',
+  'Nombre del álbum': 'Album name',
+  'Artista principal': 'Main artist',
+  'Ej. House': 'e.g. House',
+  'Compositor o autor': 'Composer or author',
+  'Número de pista': 'Track number',
+  'Número de disco': 'Disc number',
+  'Notas del archivo': 'File notes',
+  'Se guardan en las etiquetas del audio, el catálogo y MusicCheck.mcheck. Se crea una copia .bak antes de escribir.':
+    'Saved to the audio tags, catalog, and MusicCheck.mcheck. A .bak copy is created before writing.',
+
   /* ------------------------------ PlaylistPicker -------------------------- */
   'En {count}': 'In {count}',
   'Sin asignar': 'Unassigned',
@@ -658,6 +676,24 @@ export const PT: Record<string, string> = {
   '{count} car.': '{count} car.',
   'Observaciones técnicas: afinación, comping, ruido, dinámica, referencias de mezcla…':
     'Observações técnicas: afinação, comping, ruído, dinâmica, referências de mixagem…',
+
+  /* ------------------------------ MetadataTab ----------------------------- */
+  'Metadatos musicales': 'Metadados musicais',
+  Álbum: 'Álbum',
+  'Artista del álbum': 'Artista do álbum',
+  Año: 'Ano',
+  Compositor: 'Compositor',
+  'Pista / disco': 'Faixa / disco',
+  Comentario: 'Comentário',
+  'Nombre del álbum': 'Nome do álbum',
+  'Artista principal': 'Artista principal',
+  'Ej. House': 'ex. House',
+  'Compositor o autor': 'Compositor ou autor',
+  'Número de pista': 'Número da faixa',
+  'Número de disco': 'Número do disco',
+  'Notas del archivo': 'Notas do arquivo',
+  'Se guardan en las etiquetas del audio, el catálogo y MusicCheck.mcheck. Se crea una copia .bak antes de escribir.':
+    'Salvos nas tags do áudio, no catálogo e no MusicCheck.mcheck. Uma cópia .bak é criada antes da gravação.',
 
   /* ------------------------------ PlaylistPicker -------------------------- */
   'En {count}': 'Em {count}',

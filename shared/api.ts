@@ -2,6 +2,7 @@ import type {
   AppInfo,
   AppearanceState,
   BackupResult,
+  HistoryEntry,
   ArtistPatch,
   ArtistWithCount,
   LibraryStats,
@@ -33,6 +34,10 @@ export interface MusicCheckApi {
 
   listSongs(filter: SongFilter): Promise<Song[]>
   updateSong(songId: number, patch: SongPatch): Promise<Song>
+  listSongHistory(songId: number): Promise<HistoryEntry[]>
+  undoSong(songId: number): Promise<Song>
+  selectCover(songId: number): Promise<Song | null>
+  removeCover(songId: number): Promise<Song>
   getStats(rootPath: string | null): Promise<LibraryStats>
   revealSong(songId: number): Promise<void>
 

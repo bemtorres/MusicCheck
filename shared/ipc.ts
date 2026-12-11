@@ -13,6 +13,10 @@ export const IPC = {
 
   listSongs: 'songs:list',
   updateSong: 'songs:update',
+  listSongHistory: 'songs:history:list',
+  undoSong: 'songs:history:undo',
+  selectCover: 'songs:cover:select',
+  removeCover: 'songs:cover:remove',
   getStats: 'songs:stats',
   revealSong: 'songs:reveal',
 

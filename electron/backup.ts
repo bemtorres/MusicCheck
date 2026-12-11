@@ -28,6 +28,7 @@ interface BackupPayload {
     songs: Array<Record<string, unknown>>
     playlists: Array<Record<string, unknown>>
     playlistItems: Array<Record<string, unknown>>
+    history: Array<Record<string, unknown>>
   }
 }
 
@@ -65,6 +66,9 @@ function snapshot(appVersion: string): BackupPayload {
       playlists: db.prepare('SELECT * FROM playlists ORDER BY id').all() as Array<Record<string, unknown>>,
       playlistItems: db
         .prepare('SELECT * FROM playlist_items ORDER BY playlist_id, position')
+        .all() as Array<Record<string, unknown>>,
+      history: db
+        .prepare('SELECT * FROM song_history ORDER BY id')
         .all() as Array<Record<string, unknown>>,
     },
   }
@@ -130,6 +134,7 @@ function validatePayload(raw: unknown): BackupPayload {
       songs: arrayTable(tables.songs, 'songs'),
       playlists: arrayTable(tables.playlists, 'playlists'),
       playlistItems: arrayTable(tables.playlistItems, 'playlistItems'),
+      history: arrayTable(tables.history ?? [], 'history'),
     },
   }
 }
@@ -146,7 +151,7 @@ export async function importBackup(sourcePath: string): Promise<BackupResult> {
   const db = getDb()
 
   db.transaction(() => {
-    db.exec('DELETE FROM playlist_items; DELETE FROM playlists; DELETE FROM songs; DELETE FROM artists; DELETE FROM roots; DELETE FROM settings;')
+    db.exec('DELETE FROM song_history; DELETE FROM playlist_items; DELETE FROM playlists; DELETE FROM songs; DELETE FROM artists; DELETE FROM roots; DELETE FROM settings;')
 
     const insertSetting = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)')
     const insertRoot = db.prepare('INSERT INTO roots (id, path, name, added_at, last_scan_at) VALUES (?, ?, ?, ?, ?)')
@@ -159,6 +164,7 @@ export async function importBackup(sourcePath: string): Promise<BackupResult> {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     const insertPlaylist = db.prepare('INSERT INTO playlists (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')
     const insertItem = db.prepare('INSERT INTO playlist_items (playlist_id, song_id, position, added_at) VALUES (?, ?, ?, ?)')
+    const insertHistory = db.prepare('INSERT INTO song_history (id, song_id, song_title, action, snapshot_json, created_at) VALUES (?, ?, ?, ?, ?, ?)')
 
     for (const row of payload.tables.settings) insertSetting.run(row.key, row.value)
     for (const row of payload.tables.roots) {
@@ -181,6 +187,9 @@ export async function importBackup(sourcePath: string): Promise<BackupResult> {
     }
     for (const row of payload.tables.playlistItems) {
       insertItem.run(numberField(row, 'playlist_id'), numberField(row, 'song_id'), numberField(row, 'position'), stringField(row, 'added_at'))
+    }
+    for (const row of payload.tables.history) {
+      insertHistory.run(numberField(row, 'id'), numberField(row, 'song_id'), stringField(row, 'song_title'), stringField(row, 'action'), stringField(row, 'snapshot_json'), stringField(row, 'created_at'))
     }
   })()
 

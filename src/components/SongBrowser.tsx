@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   FolderOpen,
+  Filter,
   GripVertical,
   ListMusic,
   Loader2,
@@ -65,7 +66,9 @@ export function SongBrowser() {
     isBootstrapping,
     isLoadingSongs,
     setSearch,
+    setStatusFilter,
     setArtistFilter,
+    setAdvancedFilters,
     clearFilters,
     selectSong,
     selectPlaylist,
@@ -83,11 +86,26 @@ export function SongBrowser() {
   const [draggedId, setDraggedId] = useState<number | null>(null)
   const [dragOverId, setDragOverId] = useState<number | null>(null)
   const [contextMenu, setContextMenu] = useState<{ song: Song; x: number; y: number } | null>(null)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const isPlaylist = activePlaylist !== null
 
   const activeArtist = artists.find((artist) => artist.id === filters.artistId) ?? null
   const hasActiveFilters =
-    filters.status !== 'all' || filters.artistId !== null || filters.search.length > 0
+    filters.status !== 'all' || filters.artistId !== null || filters.search.length > 0 ||
+    filters.format !== null || filters.genre.length > 0 || filters.minDurationSec !== null ||
+    filters.maxDurationSec !== null || filters.minBitrateKbps !== null || filters.maxBitrateKbps !== null ||
+    filters.minScore !== null || filters.hasLyrics !== null || filters.missing !== null
+
+  const advancedCount = [
+    filters.format, filters.genre, filters.minDurationSec, filters.maxDurationSec,
+    filters.minBitrateKbps, filters.maxBitrateKbps, filters.minScore,
+    filters.hasLyrics, filters.missing,
+  ].filter((value) => value !== null && value !== '').length
+
+  const numberFilter = (value: string): number | null => {
+    const parsed = Number(value)
+    return value.trim() === '' || !Number.isFinite(parsed) ? null : parsed
+  }
 
   const handleScore = (songId: number, value: number | null) => {
     void updateSong(songId, { score: value }).catch((error) =>
@@ -152,6 +170,18 @@ export function SongBrowser() {
           ) : null}
         </div>
 
+        <button
+          type="button"
+          onClick={() => setAdvancedOpen((open) => !open)}
+          className={`toolbar-button relative gap-1.5 ${advancedOpen || advancedCount > 0 ? 'border-accent/45 bg-accent/10 text-accent' : ''}`}
+          aria-expanded={advancedOpen}
+          title={t('Filtros avanzados')}
+        >
+          <Filter className="size-3.5" />
+          <span className="hidden md:inline">{t('Filtros')}</span>
+          {advancedCount > 0 ? <span className="flex size-4 items-center justify-center rounded-full bg-accent text-[9px] font-bold text-ink-950">{advancedCount}</span> : null}
+        </button>
+
         {activePlaylist ? (
           <button
             type="button"
@@ -199,6 +229,77 @@ export function SongBrowser() {
           ) : null}
         </div>
       </div>
+
+      {advancedOpen ? (
+        <div className="shrink-0 border-b border-ink-700 bg-ink-900/70 px-4 py-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="filter-field">
+              <span>{t('Estado')}</span>
+              <select className="field filter-control" value={filters.status} onChange={(event) => setStatusFilter(event.target.value as typeof filters.status)}>
+                <option value="all">{t('Todos')}</option>
+                <option value="pending">{t('Pendiente')}</option>
+                <option value="approved">{t('Aprobado')}</option>
+                <option value="needs_work">{t('Requiere trabajo')}</option>
+                <option value="rejected">{t('Rechazado')}</option>
+              </select>
+            </label>
+            <label className="filter-field min-w-36">
+              <span>{t('Artista')}</span>
+              <select className="field filter-control" value={filters.artistId ?? ''} onChange={(event) => setArtistFilter(event.target.value ? Number(event.target.value) : null)}>
+                <option value="">{t('Todos los artistas')}</option>
+                {artists.map((artist) => <option key={artist.id} value={artist.id}>{artist.name}</option>)}
+              </select>
+            </label>
+            <label className="filter-field">
+              <span>{t('Formato')}</span>
+              <select className="field filter-control" value={filters.format ?? ''} onChange={(event) => setAdvancedFilters({ format: event.target.value || null })}>
+                <option value="">{t('Todos')}</option>
+                {['MP3', 'WAV', 'FLAC', 'M4A', 'OGG'].map((format) => <option key={format} value={format}>{format}</option>)}
+              </select>
+            </label>
+            <label className="filter-field min-w-36">
+              <span>{t('Género')}</span>
+              <input className="field filter-control" value={filters.genre} onChange={(event) => setAdvancedFilters({ genre: event.target.value })} placeholder={t('Ej. House')} />
+            </label>
+            <label className="filter-field w-24">
+              <span>{t('Duración mín. (s)')}</span>
+              <input className="field filter-control" type="number" min="0" value={filters.minDurationSec ?? ''} onChange={(event) => setAdvancedFilters({ minDurationSec: numberFilter(event.target.value) })} />
+            </label>
+            <label className="filter-field w-24">
+              <span>{t('Duración máx. (s)')}</span>
+              <input className="field filter-control" type="number" min="0" value={filters.maxDurationSec ?? ''} onChange={(event) => setAdvancedFilters({ maxDurationSec: numberFilter(event.target.value) })} />
+            </label>
+            <label className="filter-field w-24">
+              <span>{t('Bitrate mín.')}</span>
+              <input className="field filter-control" type="number" min="0" value={filters.minBitrateKbps ?? ''} onChange={(event) => setAdvancedFilters({ minBitrateKbps: numberFilter(event.target.value) })} />
+            </label>
+            <label className="filter-field">
+              <span>{t('Puntuación')}</span>
+              <select className="field filter-control" value={filters.minScore ?? ''} onChange={(event) => setAdvancedFilters({ minScore: event.target.value ? Number(event.target.value) : null })}>
+                <option value="">{t('Cualquiera')}</option>
+                {[5, 4, 3, 2, 1].map((score) => <option key={score} value={score}>{score}+ {t('estrellas')}</option>)}
+              </select>
+            </label>
+            <label className="filter-field">
+              <span>{t('Letra')}</span>
+              <select className="field filter-control" value={filters.hasLyrics === null ? '' : String(filters.hasLyrics)} onChange={(event) => setAdvancedFilters({ hasLyrics: event.target.value === '' ? null : event.target.value === 'true' })}>
+                <option value="">{t('Cualquiera')}</option>
+                <option value="true">{t('Con letra')}</option>
+                <option value="false">{t('Sin letra')}</option>
+              </select>
+            </label>
+            <label className="filter-field">
+              <span>{t('Archivo')}</span>
+              <select className="field filter-control" value={filters.missing === null ? '' : String(filters.missing)} onChange={(event) => setAdvancedFilters({ missing: event.target.value === '' ? null : event.target.value === 'true' })}>
+                <option value="">{t('Cualquiera')}</option>
+                <option value="false">{t('Disponible')}</option>
+                <option value="true">{t('Ausente')}</option>
+              </select>
+            </label>
+            {hasActiveFilters ? <button type="button" className="filter-clear" onClick={() => clearFilters()}>{t('Limpiar filtros')}</button> : null}
+          </div>
+        </div>
+      ) : null}
 
       {/* Tabla */}
       <div className="min-h-0 flex-1 overflow-auto">

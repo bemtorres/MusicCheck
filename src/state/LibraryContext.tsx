@@ -34,6 +34,15 @@ export interface FilterState {
   status: StatusFilter
   artistId: number | null
   search: string
+  format: string | null
+  genre: string
+  minDurationSec: number | null
+  maxDurationSec: number | null
+  minBitrateKbps: number | null
+  maxBitrateKbps: number | null
+  minScore: number | null
+  hasLyrics: boolean | null
+  missing: boolean | null
 }
 
 export interface Toast {
@@ -70,6 +79,7 @@ export interface LibraryContextValue {
   setStatusFilter: (status: StatusFilter) => void
   setArtistFilter: (artistId: number | null) => void
   setSearch: (search: string) => void
+  setAdvancedFilters: (patch: Partial<Omit<FilterState, 'status' | 'artistId' | 'search'>>) => void
   clearFilters: () => void
 
   selectSong: (song: Song | null) => void
@@ -103,7 +113,11 @@ export interface LibraryContextValue {
 
 const LibraryContext = createContext<LibraryContextValue | null>(null)
 
-const INITIAL_FILTERS: FilterState = { status: 'all', artistId: null, search: '' }
+const INITIAL_FILTERS: FilterState = {
+  status: 'all', artistId: null, search: '', format: null, genre: '',
+  minDurationSec: null, maxDurationSec: null, minBitrateKbps: null,
+  maxBitrateKbps: null, minScore: null, hasLyrics: null, missing: null,
+}
 
 function sortPlaylists(rows: Playlist[]): Playlist[] {
   return [...rows].sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }))
@@ -147,14 +161,22 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     if (!activePlaylist) return songs
 
     const term = filters.search.trim().toLocaleLowerCase('es')
-    if (!term) return playlistSongs
-
-    return playlistSongs.filter((song) =>
-      [song.title, song.artist_name, song.lyrics, song.producer_notes].some((value) =>
-        value.toLocaleLowerCase('es').includes(term),
-      ),
-    )
-  }, [activePlaylist, filters.search, playlistSongs, songs])
+    return playlistSongs.filter((song) => {
+      if (term && ![song.title, song.artist_name, song.lyrics, song.producer_notes, song.metadata.album, song.metadata.genre].some((value) => value.toLocaleLowerCase('es').includes(term))) return false
+      if (filters.status !== 'all' && song.status !== filters.status) return false
+      if (filters.artistId !== null && song.artist_id !== filters.artistId) return false
+      if (filters.format && song.format !== filters.format) return false
+      if (filters.genre && !song.metadata.genre.toLocaleLowerCase('es').includes(filters.genre.toLocaleLowerCase('es'))) return false
+      if (filters.minDurationSec !== null && song.duration_sec < filters.minDurationSec) return false
+      if (filters.maxDurationSec !== null && song.duration_sec > filters.maxDurationSec) return false
+      if (filters.minBitrateKbps !== null && (song.bitrate_kbps ?? 0) < filters.minBitrateKbps) return false
+      if (filters.maxBitrateKbps !== null && (song.bitrate_kbps ?? Number.MAX_SAFE_INTEGER) > filters.maxBitrateKbps) return false
+      if (filters.minScore !== null && (song.score ?? 0) < filters.minScore) return false
+      if (filters.hasLyrics !== null && (song.lyrics.trim().length > 0) !== filters.hasLyrics) return false
+      if (filters.missing !== null && song.missing !== filters.missing) return false
+      return true
+    })
+  }, [activePlaylist, filters, playlistSongs, songs])
 
   const queue = activePlaylist ? playlistSongs : songs
 
@@ -241,6 +263,15 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           status: filters.status,
           artistId: filters.artistId,
           search: debouncedSearch,
+          format: filters.format,
+          genre: filters.genre,
+          minDurationSec: filters.minDurationSec,
+          maxDurationSec: filters.maxDurationSec,
+          minBitrateKbps: filters.minBitrateKbps,
+          maxBitrateKbps: filters.maxBitrateKbps,
+          minScore: filters.minScore,
+          hasLyrics: filters.hasLyrics,
+          missing: filters.missing,
         })
         if (alive && requestId === songsRequestRef.current) setSongs(rows)
       } catch (error) {
@@ -253,7 +284,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false
     }
-  }, [activeRootPath, filters.status, filters.artistId, debouncedSearch, listVersion, notify])
+  }, [activeRootPath, filters, debouncedSearch, listVersion, notify])
 
   /* --------------------------- Stats + artistas --------------------------- */
 
@@ -381,6 +412,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   )
   const setSearch = useCallback(
     (search: string) => setFilters((previous) => ({ ...previous, search })),
+    [],
+  )
+  const setAdvancedFilters = useCallback(
+    (patch: Partial<Omit<FilterState, 'status' | 'artistId' | 'search'>>) => setFilters((previous) => ({ ...previous, ...patch })),
     [],
   )
 
@@ -688,6 +723,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     setStatusFilter,
     setArtistFilter,
     setSearch,
+    setAdvancedFilters,
     clearFilters,
     selectSong,
     playSong,

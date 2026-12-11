@@ -20,6 +20,7 @@ import { CoverArt } from '@/components/CoverArt'
 import { Equalizer, type EqualizerState } from '@/components/Equalizer'
 import { createEqualizerGraph, updateEqualizerGains, getStoredEqualizer } from '@/lib/equalizer'
 import { getStoredRhythmEnabled } from '@/lib/rhythm'
+import { AudioVisualizer } from '@/components/AudioVisualizer'
 
 function readInitialVolume(): number {
   const stored = window.localStorage.getItem('musiccheck.volume')
@@ -46,7 +47,6 @@ export function Player() {
   const gainNodeRef = useRef<GainNode | null>(null)
   const eqFiltersRef = useRef<BiquadFilterNode[]>([])
   const analyserRef = useRef<AnalyserNode | null>(null)
-  const rhythmRafRef = useRef<number | null>(null)
   const audioGraphInitializedRef = useRef(false)
 
   const [isPlaying, setIsPlaying] = useState(false)
@@ -57,7 +57,6 @@ export function Player() {
   const [showEqualizer, setShowEqualizer] = useState(false)
   const [eqState, setEqState] = useState<EqualizerState>(getStoredEqualizer)
   const [rhythmEnabled, setRhythmEnabled] = useState(getStoredRhythmEnabled)
-  const [rhythmBars, setRhythmBars] = useState<number[]>(() => Array(24).fill(0.08))
 
   const trackId = track?.id ?? null
   const trackPath = track?.file_path ?? null
@@ -230,47 +229,6 @@ export function Player() {
 
     updateEqualizerGains(eqFiltersRef.current, eqState.gains)
   }, [eqState.enabled, eqState.gains])
-
-  // Visualizador de ritmo
-  useEffect(() => {
-    const stop = () => {
-      if (rhythmRafRef.current !== null) {
-        cancelAnimationFrame(rhythmRafRef.current)
-        rhythmRafRef.current = null
-      }
-      setRhythmBars(Array(24).fill(0.08))
-    }
-
-    if (!rhythmEnabled || !isPlaying || !analyserRef.current) {
-      stop()
-      return
-    }
-
-    const analyser = analyserRef.current
-    const data = new Uint8Array(analyser.frequencyBinCount)
-    const bars = 24
-
-    const tick = () => {
-      analyser.getByteFrequencyData(data)
-      const step = Math.max(1, Math.floor(data.length / bars))
-      const next: number[] = []
-      for (let i = 0; i < bars; i++) {
-        const start = i * step
-        const end = Math.min(data.length, start + step)
-        let sum = 0
-        for (let j = start; j < end; j++) sum += data[j] ?? 0
-        const avg = sum / Math.max(1, end - start)
-        // realce suave para que se vea vivo sin saturar
-        const v = Math.min(1, Math.pow(avg / 255, 0.75) * 1.15)
-        next.push(Math.max(0.06, v))
-      }
-      setRhythmBars(next)
-      rhythmRafRef.current = requestAnimationFrame(tick)
-    }
-
-    rhythmRafRef.current = requestAnimationFrame(tick)
-    return stop
-  }, [rhythmEnabled, isPlaying, trackId])
 
   // Manejar cambios de pista
   useEffect(() => {
@@ -786,17 +744,9 @@ export function Player() {
         </div>
       </div>
 
-      {/* Visualizador de ritmo */}
+      {/* Visualización de audio */}
       {rhythmEnabled ? (
-        <div className="mt-2 flex h-8 items-end gap-[2px] rounded-md border border-ink-700/70 bg-ink-900/60 px-2 py-1" aria-hidden="true">
-          {rhythmBars.map((value, index) => (
-            <span
-              key={index}
-              className="w-1 rounded-full bg-accent/75"
-              style={{ height: `${Math.round(4 + value * 24)}px`, opacity: 0.35 + value * 0.65 }}
-            />
-          ))}
-        </div>
+        <AudioVisualizer analyserRef={analyserRef} active={isPlaying} />
       ) : null}
 
       <div className="mt-2 flex items-center gap-2.5">

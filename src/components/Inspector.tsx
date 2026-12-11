@@ -4,9 +4,13 @@ import {
   ExternalLink,
   FileText,
   FolderOpen,
+  Tags,
   SlidersHorizontal,
   User,
   UserRoundSearch,
+  ImagePlus,
+  Trash2,
+  Loader2,
 } from 'lucide-react'
 import { formatDuration } from '@/lib/format'
 import { useLibrary } from '@/state/LibraryContext'
@@ -17,19 +21,52 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { EvaluationTab } from '@/components/inspector/EvaluationTab'
 import { LyricsTab } from '@/components/inspector/LyricsTab'
 import { ArtistTab } from '@/components/inspector/ArtistTab'
+import { MetadataTab } from '@/components/inspector/MetadataTab'
 
-type InspectorTab = 'evaluation' | 'lyrics' | 'artist'
+type InspectorTab = 'evaluation' | 'lyrics' | 'metadata' | 'artist'
 
 const TABS: Array<{ id: InspectorTab; label: string; icon: typeof SlidersHorizontal }> = [
   { id: 'evaluation', label: 'Evaluación', icon: SlidersHorizontal },
   { id: 'lyrics', label: 'Letra', icon: FileText },
+  { id: 'metadata', label: 'Metadatos', icon: Tags },
   { id: 'artist', label: 'Artista', icon: User },
 ]
 
 export function Inspector() {
-  const { selectedSong, revealSong } = useLibrary()
+  const { selectedSong, revealSong, refreshLibrary, notify } = useLibrary()
   const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<InspectorTab>('evaluation')
+  const [coverBusy, setCoverBusy] = useState(false)
+
+  const selectCover = async () => {
+    if (!selectedSong) return
+    setCoverBusy(true)
+    try {
+      const updated = await window.musiccheck.selectCover(selectedSong.id)
+      if (updated) {
+        await refreshLibrary()
+        notify(t('Carátula actualizada'), 'success')
+      }
+    } catch (error) {
+      notify(String(error), 'error')
+    } finally {
+      setCoverBusy(false)
+    }
+  }
+
+  const removeCover = async () => {
+    if (!selectedSong || !selectedSong.cover_path) return
+    setCoverBusy(true)
+    try {
+      await window.musiccheck.removeCover(selectedSong.id)
+      await refreshLibrary()
+      notify(t('Carátula eliminada'), 'success')
+    } catch (error) {
+      notify(String(error), 'error')
+    } finally {
+      setCoverBusy(false)
+    }
+  }
 
   if (!selectedSong) {
     return (
@@ -83,12 +120,20 @@ export function Inspector() {
         </div>
 
         <div className="mt-2 flex items-start gap-3">
-          <CoverArt
-            coverPath={selectedSong.cover_path}
-            alt={t('Portada de {title}', { title: selectedSong.title })}
-            className="size-16 rounded-xl border border-ink-600"
-            iconClassName="size-5 text-mist-500"
-          />
+          <div className="relative shrink-0">
+            <CoverArt
+              coverPath={selectedSong.cover_path}
+              alt={t('Portada de {title}', { title: selectedSong.title })}
+              className="size-16 rounded-xl border border-ink-600"
+              iconClassName="size-5 text-mist-500"
+            />
+            <div className="absolute -bottom-1 -right-1 flex gap-0.5 rounded-md border border-ink-600 bg-ink-900 p-0.5 shadow-lg">
+              <button type="button" className="icon-button size-6" onClick={() => void selectCover()} disabled={coverBusy} title={t('Cambiar carátula')} aria-label={t('Cambiar carátula')}>
+                {coverBusy ? <Loader2 className="size-3 animate-spin" /> : <ImagePlus className="size-3" />}
+              </button>
+              {selectedSong.cover_path ? <button type="button" className="icon-button size-6 text-danger" onClick={() => void removeCover()} disabled={coverBusy} title={t('Eliminar carátula')} aria-label={t('Eliminar carátula')}><Trash2 className="size-3" /></button> : null}
+            </div>
+          </div>
 
           <div className="min-w-0 flex-1">
             <h2
@@ -140,6 +185,7 @@ export function Inspector() {
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {activeTab === 'evaluation' ? <EvaluationTab key={`eval-${selectedSong.id}`} song={selectedSong} /> : null}
         {activeTab === 'lyrics' ? <LyricsTab key={`lyrics-${selectedSong.id}`} song={selectedSong} /> : null}
+        {activeTab === 'metadata' ? <MetadataTab key={`metadata-${selectedSong.id}`} song={selectedSong} /> : null}
         {activeTab === 'artist' ? <ArtistTab key={`artist-${selectedSong.id}`} song={selectedSong} /> : null}
       </div>
     </aside>

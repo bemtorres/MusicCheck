@@ -1,6 +1,6 @@
-import { Disc3, Info } from 'lucide-react'
+import { Clock3, Disc3, Info, RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { Song, SongMetadata, SongPatch } from '@shared/types'
+import type { HistoryEntry, Song, SongMetadata, SongPatch } from '@shared/types'
 import { useDebouncedSave } from '@/hooks/useDebouncedSave'
 import { useLibrary } from '@/state/LibraryContext'
 import { useI18n } from '@/i18n'
@@ -16,14 +16,31 @@ function inputClass(): string {
 }
 
 export function MetadataTab({ song }: { song: Song }) {
-  const { updateSong } = useLibrary()
+  const { updateSong, refreshLibrary, notify } = useLibrary()
   const { t } = useI18n()
   const [draft, setDraft] = useState<SongMetadata>(() => ({ ...EMPTY_METADATA, ...song.metadata }))
   const saver = useDebouncedSave<SongPatch>((patch) => updateSong(song.id, patch), 650)
+  const [history, setHistory] = useState<HistoryEntry[]>([])
+  const [undoBusy, setUndoBusy] = useState(false)
 
   useEffect(() => {
     setDraft({ ...EMPTY_METADATA, ...song.metadata })
+    void window.musiccheck.listSongHistory(song.id).then(setHistory).catch(() => setHistory([]))
   }, [song.id, song.metadata])
+
+  const undo = async () => {
+    setUndoBusy(true)
+    try {
+      await window.musiccheck.undoSong(song.id)
+      await refreshLibrary()
+      setHistory(await window.musiccheck.listSongHistory(song.id))
+      notify(t('Cambio deshecho'), 'success')
+    } catch (error) {
+      notify(String(error), 'error')
+    } finally {
+      setUndoBusy(false)
+    }
+  }
 
   const change = <K extends keyof SongMetadata>(key: K, value: SongMetadata[K]) => {
     const next = { ...draft, [key]: value }
@@ -74,8 +91,25 @@ export function MetadataTab({ song }: { song: Song }) {
 
       <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-mist-600">
         <Info className="mt-0.5 size-3 shrink-0" />
-        {t('Se guardan en el catálogo y en el archivo MusicCheck.mcheck. El archivo de audio original permanece intacto.')}
+        {t('Se guardan en las etiquetas del audio, el catálogo y MusicCheck.mcheck. Se crea una copia .bak antes de escribir.')}
       </p>
+
+      <section className="border-t border-ink-700 pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="panel-label flex items-center gap-1.5"><Clock3 className="size-3" />{t('Historial')}</p>
+          {history.length > 0 ? <button type="button" className="inline-flex items-center gap-1 rounded-md border border-ink-600 px-2 py-1 text-[10px] text-mist-400 transition hover:border-accent/45 hover:text-accent disabled:opacity-40" onClick={() => void undo()} disabled={undoBusy}><RotateCcw className="size-3" />{t('Deshacer')}</button> : null}
+        </div>
+        {history.length === 0 ? <p className="mt-2 text-[10px] text-mist-600">{t('Todavía no hay cambios registrados.')}</p> : (
+          <div className="mt-2 space-y-1.5">
+            {history.slice(0, 5).map((entry) => (
+              <div key={entry.id} className="flex items-center justify-between gap-2 rounded-md border border-ink-700/70 bg-ink-900/50 px-2 py-1.5 text-[10px]">
+                <span className="truncate text-mist-300">{t(entry.action)}</span>
+                <time className="shrink-0 text-mist-600" dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString()}</time>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   )
 }

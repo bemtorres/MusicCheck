@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import { updateFile } from 'music-metadata/node'
 import { IPC } from '../shared/ipc'
 import type {
   ArtistPatch,
@@ -16,6 +17,7 @@ import {
   deletePlaylist,
   getActiveRoot,
   getSongFilePath,
+  getCoversDirectory,
   getSongPlaylistIds,
   getStats,
   listArtists,
@@ -23,12 +25,15 @@ import {
   listPlaylists,
   listRoots,
   listSongs,
+  listSongHistory,
   removeSongFromPlaylist,
   renamePlaylist,
   reorderPlaylist,
   setActiveRoot,
   updateArtist,
   updateSong,
+  updateSongCover,
+  undoSong,
 } from './db'
 import { scanLibrary } from './scanner'
 import { getAppInfo } from './app-info'
@@ -192,7 +197,102 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.updateSong, async (_event, rawId: unknown, rawPatch: unknown) => {
     const songId = requireNumber(rawId, 'songId')
     const patch = requireObject(rawPatch, 'patch') as SongPatch
+
+    if (patch.metadata !== undefined || patch.title !== undefined) {
+      const filePath = getSongFilePath(songId)
+      if (filePath && fs.existsSync(filePath)) {
+        const metadata = patch.metadata
+        await updateFile(filePath, {
+          ...(patch.title !== undefined ? { title: patch.title } : {}),
+          ...(metadata
+            ? {
+                album: metadata.album || null,
+                albumArtist: metadata.album_artist || null,
+                genres: metadata.genre ? [metadata.genre] : null,
+                year: metadata.year,
+                trackNumber: metadata.track_number,
+                discNumber: metadata.disc_number,
+                composers: metadata.composer ? [metadata.composer] : null,
+                comments: metadata.comment ? [{ text: metadata.comment }] : null,
+              }
+            : {}),
+        }, { backup: true })
+      }
+    }
     const song = updateSong(songId, patch)
+    await saveActiveProject()
+    return song
+  })
+
+  ipcMain.handle(IPC.listSongHistory, (_event, rawId: unknown) => {
+    return listSongHistory(requireNumber(rawId, 'songId'))
+  })
+
+  ipcMain.handle(IPC.undoSong, async (_event, rawId: unknown) => {
+    const songId = requireNumber(rawId, 'songId')
+    const song = undoSong(songId)
+    const audioPath = getSongFilePath(songId)
+    if (audioPath && fs.existsSync(audioPath)) {
+      const picture = song.cover_path && fs.existsSync(song.cover_path)
+        ? [{
+            format: path.extname(song.cover_path).toLowerCase() === '.png' ? 'image/png' : 'image/jpeg',
+            data: await fs.promises.readFile(song.cover_path),
+            description: 'MusicCheck cover',
+            type: 'Cover (front)',
+          }]
+        : null
+      await updateFile(audioPath, {
+        title: song.title,
+        album: song.metadata.album || null,
+        albumArtist: song.metadata.album_artist || null,
+        genres: song.metadata.genre ? [song.metadata.genre] : null,
+        year: song.metadata.year,
+        trackNumber: song.metadata.track_number,
+        discNumber: song.metadata.disc_number,
+        composers: song.metadata.composer ? [song.metadata.composer] : null,
+        comments: song.metadata.comment ? [{ text: song.metadata.comment }] : null,
+        picture,
+      }, { backup: true })
+    }
+    await saveActiveProject()
+    return song
+  })
+
+  ipcMain.handle(IPC.selectCover, async (event, rawId: unknown) => {
+    const songId = requireNumber(rawId, 'songId')
+    const audioPath = getSongFilePath(songId)
+    if (!audioPath || !fs.existsSync(audioPath)) throw new Error('El archivo de audio ya no existe en disco')
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const result = window
+      ? await dialog.showOpenDialog(window, {
+          title: 'Selecciona una carátula',
+          buttonLabel: 'Usar carátula',
+          properties: ['openFile'],
+          filters: [{ name: 'Imágenes', extensions: ['jpg', 'jpeg', 'png', 'webp'] }],
+        })
+      : await dialog.showOpenDialog({ properties: ['openFile'] })
+    if (result.canceled || result.filePaths.length === 0) return null
+
+    const sourcePath = result.filePaths[0]
+    const extension = path.extname(sourcePath).toLowerCase() || '.jpg'
+    const mime = extension === '.png' ? 'image/png' : extension === '.webp' ? 'image/webp' : 'image/jpeg'
+    const data = await fs.promises.readFile(sourcePath)
+    const coverPath = path.join(getCoversDirectory(), `manual-${songId}-${Date.now()}${extension}`)
+    await fs.promises.mkdir(getCoversDirectory(), { recursive: true })
+    await fs.promises.copyFile(sourcePath, coverPath)
+    await updateFile(audioPath, {
+      picture: [{ format: mime, data, description: 'MusicCheck cover', type: 'Cover (front)' }],
+    }, { backup: true })
+    const song = updateSongCover(songId, coverPath)
+    await saveActiveProject()
+    return song
+  })
+
+  ipcMain.handle(IPC.removeCover, async (_event, rawId: unknown) => {
+    const songId = requireNumber(rawId, 'songId')
+    const audioPath = getSongFilePath(songId)
+    if (audioPath && fs.existsSync(audioPath)) await updateFile(audioPath, { picture: null }, { backup: true })
+    const song = updateSongCover(songId, null)
     await saveActiveProject()
     return song
   })

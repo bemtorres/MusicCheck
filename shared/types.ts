@@ -100,11 +100,28 @@ export interface SongPatch {
   artist_id?: number
 }
 
+export interface HistoryEntry {
+  id: number
+  song_id: number
+  song_title: string
+  action: string
+  created_at: string
+}
+
 export interface SongFilter {
   rootPath: string | null
   status: StatusFilter
   artistId: number | null
   search: string
+  format?: string | null
+  genre?: string
+  minDurationSec?: number | null
+  maxDurationSec?: number | null
+  minBitrateKbps?: number | null
+  maxBitrateKbps?: number | null
+  minScore?: number | null
+  hasLyrics?: boolean | null
+  missing?: boolean | null
 }
 
 export interface Root {

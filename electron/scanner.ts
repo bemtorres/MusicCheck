@@ -213,12 +213,12 @@ async function readTags(
     const songMetadata: SongMetadata = {
       album: common.album?.trim() ?? '',
       album_artist: common.albumArtist?.trim() ?? '',
-      genre: common.genre?.[0]?.trim() ?? '',
+      genre: common.genres?.[0]?.trim() ?? '',
       year: common.year ?? null,
-      track_number: common.track.no ?? null,
-      disc_number: common.disk.no ?? null,
-      composer: common.composer?.[0]?.trim() ?? '',
-      comment: common.comment?.[0]?.trim() ?? '',
+      track_number: common.trackNumber ?? null,
+      disc_number: common.discNumber ?? null,
+      composer: common.composers?.[0]?.trim() ?? '',
+      comment: common.comments?.[0]?.text?.trim() ?? '',
     }
 
     let coverPath: string | null = null

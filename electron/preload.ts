@@ -28,6 +28,10 @@ const api: MusicCheckApi = {
 
   listSongs: (filter) => ipcRenderer.invoke(IPC.listSongs, filter),
   updateSong: (songId, patch) => ipcRenderer.invoke(IPC.updateSong, songId, patch),
+  listSongHistory: (songId) => ipcRenderer.invoke(IPC.listSongHistory, songId),
+  undoSong: (songId) => ipcRenderer.invoke(IPC.undoSong, songId),
+  selectCover: (songId) => ipcRenderer.invoke(IPC.selectCover, songId),
+  removeCover: (songId) => ipcRenderer.invoke(IPC.removeCover, songId),
   getStats: (rootPath) => ipcRenderer.invoke(IPC.getStats, rootPath),
   revealSong: (songId) => ipcRenderer.invoke(IPC.revealSong, songId),
 
