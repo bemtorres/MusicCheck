@@ -236,6 +236,8 @@ export const EN: Record<string, string> = {
   'Elige un tema de la lista para evaluar su estado, escribir la letra o editar la ficha del artista.':
     'Choose a track from the list to review its status, write the lyrics or edit the artist profile.',
   'Espacio · reproducir': 'Space · play',
+  'Idioma base': 'Base language',
+  'Selecciona el idioma de tu estudio': 'Choose your studio language',
 
   /* ----------------------------- EvaluationTab ---------------------------- */
   Validación: 'Validation',
@@ -664,6 +666,8 @@ export const PT: Record<string, string> = {
   'Elige un tema de la lista para evaluar su estado, escribir la letra o editar la ficha del artista.':
     'Escolha uma faixa da lista para avaliar seu status, escrever a letra ou editar a ficha do artista.',
   'Espacio · reproducir': 'Espaço · reproduzir',
+  'Idioma base': 'Idioma base',
+  'Selecciona el idioma de tu estudio': 'Escolha o idioma do seu estúdio',
 
   /* ----------------------------- EvaluationTab ---------------------------- */
   Validación: 'Validação',

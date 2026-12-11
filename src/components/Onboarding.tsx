@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, FolderOpen, ListMusic, Radio, Sparkles, Star } from 'lucide-react'
-import { useI18n } from '@/i18n'
+import { LOCALES, useI18n } from '@/i18n'
 
 const ONBOARDING_KEY = 'musiccheck.onboarding.dismissed'
 
@@ -40,7 +41,7 @@ function wasDismissed(): boolean {
 }
 
 export function Onboarding() {
-  const { t } = useI18n()
+  const { t, locale, setLocale } = useI18n()
   const [visible, setVisible] = useState(() => !wasDismissed())
   const [stepIndex, setStepIndex] = useState(0)
   const [remember, setRemember] = useState(false)
@@ -62,8 +63,8 @@ export function Onboarding() {
   }
 
   return (
-    <div className="onboarding-backdrop" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
-      <div className="onboarding-shell">
+    <motion.div className="onboarding-backdrop" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <motion.div className="onboarding-shell" initial={{ opacity: 0, y: 26, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 24 }}>
         <div className="onboarding-visual" aria-hidden="true">
           <div className="onboarding-glow onboarding-glow-one" />
           <div className="onboarding-glow onboarding-glow-two" />
@@ -92,12 +93,36 @@ export function Onboarding() {
             <Sparkles className="size-5 shrink-0 text-accent" />
           </div>
 
-          <div className="onboarding-step-card">
-            <div className="onboarding-step-icon"><Icon className="size-5" /></div>
-            <p className="panel-label text-mist-500">{t(step.eyebrow)}</p>
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-mist-100">{t(step.title)}</h2>
-            <p className="mt-3 max-w-[520px] text-sm leading-6 text-mist-300">{t(step.body)}</p>
+          <div className="mt-5 rounded-xl border border-ink-700 bg-ink-900/55 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold text-mist-200">{t('Idioma base')}</p>
+                <p className="mt-0.5 text-[10px] text-mist-600">{t('Selecciona el idioma de tu estudio')}</p>
+              </div>
+              <div className="flex items-center gap-1">
+                {LOCALES.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setLocale(option.id)}
+                    className={`rounded-md border px-2 py-1.5 text-[10px] font-semibold transition ${locale === option.id ? 'border-accent/50 bg-accent/15 text-accent' : 'border-ink-600 text-mist-500 hover:border-ink-500 hover:text-mist-200'}`}
+                    aria-pressed={locale === option.id}
+                  >
+                    {option.short}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
+
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={stepIndex} className="onboarding-step-card" initial={{ opacity: 0, x: 22 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -22 }} transition={{ duration: 0.24, ease: 'easeOut' }}>
+              <motion.div className="onboarding-step-icon" initial={{ rotate: -12, scale: 0.8 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 16 }}><Icon className="size-5" /></motion.div>
+              <p className="panel-label text-mist-500">{t(step.eyebrow)}</p>
+              <h2 className="mt-2 text-xl font-semibold tracking-tight text-mist-100">{t(step.title)}</h2>
+              <p className="mt-3 max-w-[520px] text-sm leading-6 text-mist-300">{t(step.body)}</p>
+            </motion.div>
+          </AnimatePresence>
 
           <div className="mt-5 flex items-center gap-1.5" aria-label={t('Progreso de introducción')}>
             {steps.map((item, index) => <span key={item.eyebrow} className={`onboarding-dot ${index === stepIndex ? 'is-active' : ''}`} />)}
@@ -119,7 +144,7 @@ export function Onboarding() {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }

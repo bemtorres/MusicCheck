@@ -19,7 +19,9 @@ export const LOCALES: LocaleDefinition[] = [
 ]
 
 const STORAGE_KEY = 'musiccheck.locale'
-const FALLBACK: Locale = 'es'
+// El primer arranque comienza en inglés; el onboarding permite elegir otro
+// idioma y lo persiste como idioma base del estudio.
+const FALLBACK: Locale = 'en'
 
 const MESSAGES: Record<Exclude<Locale, 'es'>, Record<string, string>> = { en: EN, pt: PT }
 

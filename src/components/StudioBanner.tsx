@@ -1,4 +1,5 @@
 import { ArrowRight, FolderOpen, Layers3, Radio } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useI18n } from '@/i18n'
 import { useLibrary } from '@/state/LibraryContext'
 
@@ -7,7 +8,7 @@ export function StudioBanner() {
   const { activeRoot, openFolder } = useLibrary()
 
   return (
-    <section className="studio-banner shrink-0 border-b border-ink-700 px-4 py-2.5 lg:px-5" aria-label={t('Resumen de MusicCheck')}>
+    <motion.section className="studio-banner shrink-0 px-4 py-1.5 lg:px-5" aria-label={t('Resumen de MusicCheck')} initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.42, ease: 'easeOut' }}>
       <div className="flex min-w-0 items-center gap-3">
         <div className="studio-banner-mark" aria-hidden="true">
           <svg viewBox="0 0 48 48" className="size-6" fill="none">
@@ -33,11 +34,11 @@ export function StudioBanner() {
           </div>
         </div>
         {!activeRoot ? (
-          <button type="button" onClick={() => void openFolder()} className="banner-action">
+          <motion.button type="button" onClick={() => void openFolder()} className="banner-action" whileHover={{ x: 3 }} whileTap={{ scale: 0.97 }}>
             {t('Abrir carpeta')} <ArrowRight className="size-3.5" />
-          </button>
+          </motion.button>
         ) : null}
       </div>
-    </section>
+    </motion.section>
   )
 }

@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import type { Song } from '@shared/types'
 import { errorMessage, formatCount, formatDuration } from '@/lib/format'
 import { useLibrary } from '@/state/LibraryContext'
@@ -230,8 +231,9 @@ export function SongBrowser() {
         </div>
       </div>
 
+      <AnimatePresence initial={false}>
       {advancedOpen ? (
-        <div className="shrink-0 border-b border-ink-700 bg-ink-900/70 px-4 py-3">
+        <motion.div className="shrink-0 border-b border-ink-700 bg-ink-900/70 px-4 py-3" initial={{ opacity: 0, height: 0, y: -8 }} animate={{ opacity: 1, height: 'auto', y: 0 }} exit={{ opacity: 0, height: 0, y: -8 }} transition={{ duration: 0.2, ease: 'easeOut' }}>
           <div className="flex flex-wrap items-end gap-2">
             <label className="filter-field">
               <span>{t('Estado')}</span>
@@ -298,8 +300,9 @@ export function SongBrowser() {
             </label>
             {hasActiveFilters ? <button type="button" className="filter-clear" onClick={() => clearFilters()}>{t('Limpiar filtros')}</button> : null}
           </div>
-        </div>
+        </motion.div>
       ) : null}
+      </AnimatePresence>
 
       {/* Tabla */}
       <div className="min-h-0 flex-1 overflow-auto">
