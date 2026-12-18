@@ -2,7 +2,8 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { MusicCheckApi } from '../shared/api'
 import { IPC } from '../shared/ipc'
 import type { LanRemoteControl, LanSessionUpdate } from '../shared/lan-protocol'
-import type { AppearanceState, ScanProgress, TrayCommand } from '../shared/types'
+import type { InstalledSkin, SkinSavePayload } from '../shared/skins'
+import type { AppearanceState, ScanProgress, TrayCommand, TrayState } from '../shared/types'
 
 /**
  * Única superficie expuesta al Renderer. No se exponen `ipcRenderer`, `require`
@@ -52,6 +53,16 @@ const api: MusicCheckApi = {
   getSongPlaylists: (songId) => ipcRenderer.invoke(IPC.getSongPlaylists, songId),
 
   updateTrayState: (state) => ipcRenderer.invoke(IPC.trayUpdate, state),
+  widgetCommand: (command) => ipcRenderer.invoke(IPC.widgetCommand, command),
+  moveWidget: (deltaX, deltaY) => ipcRenderer.invoke(IPC.widgetMove, deltaX, deltaY),
+  getWidgetState: () => ipcRenderer.invoke(IPC.widgetStateGet),
+  onWidgetState: (callback) => {
+    const listener = (_event: IpcRendererEvent, state: TrayState) => callback(state)
+    ipcRenderer.on(IPC.widgetState, listener)
+    return () => ipcRenderer.removeListener(IPC.widgetState, listener)
+  },
+  restoreMainWindow: () => ipcRenderer.invoke(IPC.widgetRestore),
+  closeWidget: () => ipcRenderer.invoke(IPC.widgetClose),
   onTrayCommand: (callback) => {
     const listener = (_event: IpcRendererEvent, command: TrayCommand) => {
       if (command === 'play-pause' || command === 'next' || command === 'previous') {
@@ -108,6 +119,22 @@ const api: MusicCheckApi = {
     ipcRenderer.on(IPC.appearanceChanged, listener)
     return () => {
       ipcRenderer.removeListener(IPC.appearanceChanged, listener)
+    }
+  },
+  listSkins: () => ipcRenderer.invoke(IPC.skinsList),
+  getActiveSkin: () => ipcRenderer.invoke(IPC.skinsGetActive),
+  applySkin: (skinId: string | null) => ipcRenderer.invoke(IPC.skinsApply, skinId),
+  previewSkin: (skin: InstalledSkin | null) => ipcRenderer.invoke(IPC.skinsPreview, skin),
+  saveSkin: (payload: SkinSavePayload) => ipcRenderer.invoke(IPC.skinsSave, payload),
+  importSkin: () => ipcRenderer.invoke(IPC.skinsImport),
+  exportSkin: (skinId: string) => ipcRenderer.invoke(IPC.skinsExport, skinId),
+  selectSkinWallpaper: () => ipcRenderer.invoke(IPC.skinsSelectWallpaper),
+  deleteSkin: (skinId: string) => ipcRenderer.invoke(IPC.skinsDelete, skinId),
+  onSkinChanged: (callback) => {
+    const listener = (_event: IpcRendererEvent, skin: InstalledSkin | null) => callback(skin)
+    ipcRenderer.on(IPC.skinChanged, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC.skinChanged, listener)
     }
   },
   exportBackup: () => ipcRenderer.invoke(IPC.exportBackup),

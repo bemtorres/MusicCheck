@@ -111,16 +111,7 @@ export function Equalizer({ onChange, compact = false }: EqualizerProps) {
   if (compact) {
     return (
       <div className="equalizer-compact">
-        <div className="flex items-center gap-2 mb-2">
-          <label className="flex items-center gap-1.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={state.enabled}
-              onChange={toggleEnabled}
-              className="checkbox-accent"
-            />
-            <span className="text-[11px] font-medium text-mist-200">{t('Ecualizador')}</span>
-          </label>
+        <div className="mb-2 flex items-center justify-end gap-2">
           {state.enabled && (
             <select
               value={activePreset}

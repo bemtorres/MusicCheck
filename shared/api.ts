@@ -18,6 +18,7 @@ import type {
   WindowState,
 } from './types'
 import type { LanHostState, LanRemoteControl, LanRequest, LanSessionMode, LanSessionUpdate } from './lan-protocol'
+import type { InstalledSkin, SkinSavePayload } from './skins'
 
 /**
  * Contrato de la API que el Preload expone al Renderer a través de
@@ -56,6 +57,12 @@ export interface MusicCheckApi {
 
   updateTrayState(state: TrayState): Promise<void>
   onTrayCommand(callback: (command: TrayCommand) => void): () => void
+  widgetCommand(command: TrayCommand): Promise<void>
+  moveWidget(deltaX: number, deltaY: number): Promise<void>
+  getWidgetState(): Promise<TrayState>
+  onWidgetState(callback: (state: TrayState) => void): () => void
+  restoreMainWindow(): Promise<void>
+  closeWidget(): Promise<void>
 
   setLocale(locale: 'es' | 'en' | 'pt'): Promise<void>
   onLocaleChanged(callback: (locale: 'es' | 'en' | 'pt') => void): () => void
@@ -88,6 +95,16 @@ export interface MusicCheckApi {
   closeWindow(): Promise<void>
   syncAppearance(state: AppearanceState): Promise<void>
   onAppearanceChanged(callback: (state: AppearanceState) => void): () => void
+  listSkins(): Promise<InstalledSkin[]>
+  getActiveSkin(): Promise<InstalledSkin | null>
+  applySkin(skinId: string | null): Promise<InstalledSkin | null>
+  previewSkin(skin: InstalledSkin | null): Promise<void>
+  saveSkin(payload: SkinSavePayload): Promise<InstalledSkin>
+  importSkin(): Promise<InstalledSkin | null>
+  exportSkin(skinId: string): Promise<{ path: string } | null>
+  selectSkinWallpaper(): Promise<{ filePath: string; previewDataUrl: string } | null>
+  deleteSkin(skinId: string): Promise<void>
+  onSkinChanged(callback: (skin: InstalledSkin | null) => void): () => void
   exportBackup(): Promise<BackupResult | null>
   importBackup(): Promise<BackupResult | null>
   createBackup(): Promise<BackupResult>

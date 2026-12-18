@@ -18,8 +18,8 @@ import { useLibrary } from '@/state/LibraryContext'
 import { useI18n } from '@/i18n'
 import { CoverArt } from '@/components/CoverArt'
 import { Equalizer, type EqualizerState } from '@/components/Equalizer'
-import { createEqualizerGraph, updateEqualizerGains, getStoredEqualizer } from '@/lib/equalizer'
-import { getStoredRhythmEnabled } from '@/lib/rhythm'
+import { createEqualizerGraph, updateEqualizerGains, getStoredEqualizer, saveEqualizer } from '@/lib/equalizer'
+import { getStoredRhythmEnabled, saveRhythmEnabled } from '@/lib/rhythm'
 import { AudioVisualizer } from '@/components/AudioVisualizer'
 
 function readInitialVolume(): number {
@@ -57,6 +57,10 @@ export function Player() {
   const [showEqualizer, setShowEqualizer] = useState(false)
   const [eqState, setEqState] = useState<EqualizerState>(getStoredEqualizer)
   const [rhythmEnabled, setRhythmEnabled] = useState(getStoredRhythmEnabled)
+  const [visualizerMode, setVisualizerMode] = useState<'bars' | 'mirror' | 'blocks'>(() => {
+    const value = window.localStorage.getItem('musiccheck.spectrum-mode')
+    return value === 'mirror' || value === 'blocks' ? value : 'bars'
+  })
 
   const trackId = track?.id ?? null
   const trackPath = track?.file_path ?? null
@@ -563,6 +567,26 @@ export function Player() {
     setEqState(newState)
   }, [])
 
+  const handleEqualizerToggle = (enabled: boolean) => {
+    const nextState = { ...eqState, enabled }
+    setEqState(nextState)
+    saveEqualizer(nextState)
+    window.dispatchEvent(new CustomEvent('musiccheck-equalizer-change', { detail: nextState }))
+    setShowEqualizer(enabled)
+  }
+
+  const handleRhythmChange = (enabled: boolean) => {
+    setRhythmEnabled(enabled)
+    saveRhythmEnabled(enabled)
+    window.dispatchEvent(new CustomEvent('musiccheck-rhythm-change', { detail: enabled }))
+  }
+
+  const cycleVisualizerMode = () => {
+    const next = visualizerMode === 'bars' ? 'mirror' : visualizerMode === 'mirror' ? 'blocks' : 'bars'
+    setVisualizerMode(next)
+    window.localStorage.setItem('musiccheck.spectrum-mode', next)
+  }
+
   // Atajos globales
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -591,7 +615,7 @@ export function Player() {
   const disabledTransport = !canPlay
 
   return (
-    <div className="shrink-0 border-t border-ink-700 bg-ink-900/95 px-4 py-3 backdrop-blur neon-panel">
+    <div className="audio-player-widget neon-panel">
       {/* crossOrigin es necesario para que Web Audio (ecualizador/visualizador)
           no silencie el audio: fuerza una petición CORS a media:// (ver electron/media.ts). */}
       <audio
@@ -623,7 +647,7 @@ export function Player() {
         }}
       />
 
-      <div className="flex items-center gap-3">
+      <div className="widget-detail-content flex items-center gap-3">
         <CoverArt
           coverPath={track?.cover_path}
           alt={track ? t('Portada de {title}', { title: track.title }) : ''}
@@ -742,14 +766,15 @@ export function Player() {
             <SlidersHorizontal className="size-4" />
           </button>
         </div>
+
       </div>
 
       {/* Visualización de audio */}
       {rhythmEnabled ? (
-        <AudioVisualizer analyserRef={analyserRef} active={isPlaying} />
+        <div className="widget-detail-content"><AudioVisualizer analyserRef={analyserRef} active={isPlaying} mode={visualizerMode} onDoubleClick={cycleVisualizerMode} /></div>
       ) : null}
 
-      <div className="mt-2 flex items-center gap-2.5">
+      <div className="widget-detail-content mt-2 flex items-center gap-2.5">
         <span className="w-9 shrink-0 text-right text-[10px] tabular-nums text-mist-500">
           {formatDuration(currentTime)}
         </span>
@@ -769,9 +794,30 @@ export function Player() {
         </span>
       </div>
 
+      <div className="widget-detail-content mt-3 flex items-center gap-4 border-t border-ink-700 pt-2.5">
+        <label className="flex cursor-pointer items-center gap-2 text-[11px] text-mist-300">
+          <input
+            type="checkbox"
+            checked={rhythmEnabled}
+            onChange={(event) => handleRhythmChange(event.target.checked)}
+            className="size-4 cursor-pointer accent-accent"
+          />
+          <span>Spectrum</span>
+        </label>
+        <label className="flex cursor-pointer items-center gap-2 text-[11px] text-mist-300">
+          <input
+            type="checkbox"
+            checked={eqState.enabled}
+            onChange={(event) => handleEqualizerToggle(event.target.checked)}
+            className="size-4 cursor-pointer accent-accent"
+          />
+          <span>{t('Ecualizador')}</span>
+        </label>
+      </div>
+
       {/* Panel de ecualizador expandible */}
       {showEqualizer && (
-        <div className="mt-3 animate-slide-down border-t border-ink-700 pt-3">
+        <div className="widget-detail-content mt-3 animate-slide-down border-t border-ink-700 pt-3">
           <Equalizer onChange={handleEqStateChange} compact />
         </div>
       )}

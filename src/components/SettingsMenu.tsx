@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Download,
   Globe2,
+  Code2,
   Info,
   Minus,
   Palette,
@@ -28,7 +29,9 @@ import {
 import { LOCALES, useI18n } from '@/i18n'
 import { useLibrary } from '@/state/LibraryContext'
 import { Equalizer } from '@/components/Equalizer'
+import { SkinStudio } from '@/components/SkinStudio'
 import { getStoredRhythmEnabled, saveRhythmEnabled } from '@/lib/rhythm'
+import { getReactBitsEnabled, saveReactBitsEnabled } from '@/lib/reactbits'
 
 const EFFECT_ICONS: Record<EffectsId, typeof Minus> = {
   none: Minus,
@@ -36,10 +39,11 @@ const EFFECT_ICONS: Record<EffectsId, typeof Minus> = {
   rainbow: Sparkles,
 }
 
-type SettingsSection = 'appearance' | 'audio' | 'language' | 'backup' | 'about'
+type SettingsSection = 'appearance' | 'skins' | 'audio' | 'language' | 'backup' | 'about'
 
 const SETTINGS_SECTIONS: ReadonlyArray<{ id: SettingsSection; label: string }> = [
   { id: 'appearance', label: 'Apariencia' },
+  { id: 'skins', label: 'Skins & Studio' },
   { id: 'audio', label: 'Audio' },
   { id: 'language', label: 'Idioma' },
   { id: 'backup', label: 'Datos y backup' },
@@ -53,6 +57,7 @@ export function SettingsMenu({ standalone = false }: { standalone?: boolean }) {
   const [theme, setTheme] = useState<ThemeId>(getStoredTheme)
   const [effects, setEffects] = useState<EffectsId>(getStoredEffects)
   const [rhythmEnabled, setRhythmEnabled] = useState(getStoredRhythmEnabled)
+  const [reactBitsEnabled, setReactBitsEnabled] = useState(getReactBitsEnabled)
   const [isOpen, setIsOpen] = useState(false)
   const [backupBusy, setBackupBusy] = useState(false)
   const [activeSection, setActiveSection] = useState<SettingsSection>('appearance')
@@ -281,6 +286,19 @@ export function SettingsMenu({ standalone = false }: { standalone?: boolean }) {
                   'La apariencia se guarda en este equipo. Con «Arcoíris» los paneles y diálogos obtienen un borde de neón animado y un resplandor que respira.',
                 )}
               </p>
+              <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-ink-700/70 bg-ink-900/60 px-2.5 py-2">
+                <span>
+                  <span className="block text-[10.5px] font-medium text-mist-200">ReactBits · Motion UI</span>
+                  <span className="block text-[9px] text-mist-600">Microanimaciones y fondos interactivos</span>
+                </span>
+                <input type="checkbox" checked={reactBitsEnabled} onChange={(event) => { setReactBitsEnabled(event.target.checked); saveReactBitsEnabled(event.target.checked) }} className="checkbox-accent" />
+              </label>
+            </div>
+          ) : null}
+
+          {showSection('skins') ? (
+            <div className={standalone ? '' : 'mt-3 border-t border-ink-700 pt-3'}>
+              <SkinStudio />
             </div>
           ) : null}
 
@@ -438,6 +456,22 @@ export function SettingsMenu({ standalone = false }: { standalone?: boolean }) {
               <p className="mt-2 text-[9px] leading-relaxed text-mist-600">
                 {t('Los datos y las carátulas se guardan en este equipo; el audio nunca sale del disco.')}
               </p>
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-ink-700/70 bg-ink-900/60 px-2.5 py-2">
+                <div className="min-w-0">
+                  <p className="text-[9px] uppercase tracking-wider text-mist-600">Créditos</p>
+                  <p className="mt-0.5 truncate text-[10.5px] text-mist-300">Creado por bemtorres</p>
+                </div>
+                <a
+                  href="https://github.com/bemtorres"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-ink-600 px-2 py-1 text-[10px] text-mist-300 transition hover:border-accent/50 hover:text-accent"
+                  title="Abrir GitHub de bemtorres"
+                >
+                  <Code2 className="size-3.5" />
+                  GitHub
+                </a>
+              </div>
             </div>
           ) : null}
               </div>

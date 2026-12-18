@@ -1,8 +1,9 @@
 import path from 'node:path'
-import { app, BrowserWindow, Menu, session, shell, ipcMain } from 'electron'
+import { app, BrowserWindow, Menu, screen, session, shell, ipcMain } from 'electron'
 import { closeDatabase, initDatabase } from './db'
 import { registerIpcHandlers } from './ipc'
 import { registerMediaProtocol, registerMediaScheme } from './media'
+import { applyWindowMaterialToWindow, getActiveSkin, registerSkinProtocol } from './skins'
 import { createTray, destroyTray, isTrayAvailable } from './tray'
 import { createLanServer, getLanServer } from './server'
 import { listSongs, getActiveRoot } from './db'
@@ -26,6 +27,7 @@ const appIconPath = app.isPackaged
 
 let mainWindow: BrowserWindow | null = null
 let settingsWindow: BrowserWindow | null = null
+let widgetWindow: BrowserWindow | null = null
 
 app.setName('MusicCheck')
 if (process.platform === 'win32') {
@@ -40,6 +42,10 @@ if (userDataOverride) {
 }
 
 function createWindow(): void {
+  const activeSkin = getActiveSkin()
+  const initialMaterial = activeSkin?.theme.glass.windowMaterial ?? 'none'
+  const useTransparentBg = process.platform === 'win32' && initialMaterial !== 'none'
+
   mainWindow = new BrowserWindow({
     width: 1480,
     height: 920,
@@ -48,7 +54,8 @@ function createWindow(): void {
     show: false,
     frame: false,
     icon: appIconPath,
-    backgroundColor: '#0d0b09',
+    backgroundColor: useTransparentBg ? '#00000000' : '#0d0b09',
+    ...(useTransparentBg ? { backgroundMaterial: initialMaterial } : {}),
     title: 'MusicCheck',
     autoHideMenuBar: true,
     webPreferences: {
@@ -64,16 +71,24 @@ function createWindow(): void {
   })
 
   mainWindow.once('ready-to-show', () => {
-    mainWindow?.show()
+    if (mainWindow) {
+      applyWindowMaterialToWindow(mainWindow, getActiveSkin())
+      mainWindow.show()
+    }
   })
 
   // Minimizar no cierra la app: se oculta junto al reloj para seguir
   // controlando la reproducción desde la bandeja del sistema.
   mainWindow.on('minimize', () => {
+    openWidgetWindow()
     if (isTrayAvailable()) mainWindow?.hide()
   })
 
+  mainWindow.on('restore', hideWidgetWindow)
+  mainWindow.on('show', hideWidgetWindow)
+
   mainWindow.on('closed', () => {
+    hideWidgetWindow()
     mainWindow = null
   })
 
@@ -89,8 +104,61 @@ function createWindow(): void {
   }
 }
 
+function hideWidgetWindow(): void {
+  if (widgetWindow && !widgetWindow.isDestroyed()) widgetWindow.hide()
+}
+
+function openWidgetWindow(): void {
+  if (widgetWindow && !widgetWindow.isDestroyed()) {
+    widgetWindow.showInactive()
+    return
+  }
+
+  const workArea = screen.getPrimaryDisplay().workArea
+  const width = 430
+  const height = 84
+  widgetWindow = new BrowserWindow({
+    width,
+    height,
+    x: Math.max(workArea.x, workArea.x + workArea.width - width - 24),
+    y: Math.max(workArea.y, workArea.y + workArea.height - height - 24),
+    show: false,
+    frame: false,
+    resizable: true,
+    minWidth: 300,
+    minHeight: 70,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    icon: appIconPath,
+    backgroundColor: '#0d0b09',
+    title: 'MusicCheck Widget',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      spellcheck: false,
+    },
+  })
+
+  widgetWindow.once('ready-to-show', () => widgetWindow?.showInactive())
+  widgetWindow.on('closed', () => { widgetWindow = null })
+
+  if (isDev) {
+    void widgetWindow.loadURL(`${devServerUrl}?window=widget`)
+  } else {
+    void widgetWindow.loadFile(path.join(__dirname, '../dist/index.html'), {
+      query: { window: 'widget' },
+    })
+  }
+}
+
 function showMainWindow(): void {
   if (!mainWindow) return
+  hideWidgetWindow()
   if (mainWindow.isMinimized()) mainWindow.restore()
   mainWindow.show()
   mainWindow.focus()
@@ -183,6 +251,7 @@ if (!gotSingleInstanceLock) {
       console.warn('[backup] No se pudo crear la copia automática:', error)
     })
     registerMediaProtocol()
+    registerSkinProtocol()
     registerIpcHandlers()
     ipcMain.handle(IPC.openSettings, (event) => {
       openSettingsWindow(BrowserWindow.fromWebContents(event.sender))

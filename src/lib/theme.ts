@@ -1,4 +1,4 @@
-export type ThemeId = 'dark' | 'light' | 'neon' | 'aurora' | 'sunset'
+export type ThemeId = 'dark' | 'light' | 'neon' | 'aurora' | 'sunset' | 'relax' | 'relax-dark' | 'relax-light'
 export type EffectsId = 'none' | 'breath' | 'rainbow'
 
 export interface ThemeDefinition {
@@ -38,6 +38,24 @@ export const THEMES: ThemeDefinition[] = [
     label: 'Atardecer',
     description: 'Ámbar cálido y rosa intenso',
     swatches: ['#140d11', '#fb923c', '#e879f9'],
+  },
+  {
+    id: 'relax',
+    label: 'Relax automático',
+    description: 'Vidrio suave adaptado al sistema',
+    swatches: ['#e9edf4', '#ff9f43', '#202735'],
+  },
+  {
+    id: 'relax-dark',
+    label: 'Relax oscuro',
+    description: 'Vidrio oscuro para sesiones nocturnas',
+    swatches: ['#151a23', '#ff9f43', '#dce4ef'],
+  },
+  {
+    id: 'relax-light',
+    label: 'Relax claro',
+    description: 'Vidrio claro para salas iluminadas',
+    swatches: ['#f6f8fb', '#e8872f', '#1d2633'],
   },
 ]
 

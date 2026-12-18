@@ -3,6 +3,7 @@ import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { updateFile } from 'music-metadata/node'
 import { IPC } from '../shared/ipc'
+import type { InstalledSkin, SkinSavePayload } from '../shared/skins'
 import type {
   ArtistPatch,
   ScanProgress,
@@ -37,7 +38,20 @@ import {
 } from './db'
 import { scanLibrary } from './scanner'
 import { getAppInfo } from './app-info'
-import { updateTrayState, setTrayLocale } from './tray'
+import {
+  applyWindowMaterialToAllWindows,
+  deleteInstalledSkin,
+  exportSkinToFile,
+  getActiveSkin,
+  hasCachedRemoteWallpaper,
+  importSkinFromFile,
+  listInstalledSkins,
+  readWallpaperPreviewDataUrl,
+  saveSkinPackage,
+  setActiveSkinId,
+  syncRemoteWallpaper,
+} from './skins'
+import { getTrayState, updateTrayState, setTrayLocale } from './tray'
 import {
   createAutomaticBackup,
   exportBackup,
@@ -47,6 +61,19 @@ import {
 } from './backup'
 
 let activeScanController: AbortController | null = null
+
+function isWindowRoute(window: BrowserWindow, route: 'widget' | 'settings'): boolean {
+  return window.webContents.getURL().includes(`window=${route}`)
+}
+
+function getMainAppWindow(): BrowserWindow | null {
+  return (
+    BrowserWindow.getAllWindows().find((window) => {
+      if (window.isDestroyed()) return false
+      return !isWindowRoute(window, 'widget') && !isWindowRoute(window, 'settings')
+    }) ?? null
+  )
+}
 
 function requireString(value: unknown, field: string): string {
   if (typeof value !== 'string' || value.trim().length === 0) {
@@ -393,12 +420,53 @@ export function registerIpcHandlers(): void {
       return cleaned.length > 0 ? cleaned.slice(0, 200) : null
     }
 
-    updateTrayState({
+    const state = {
       title: sanitize(value.title),
       artist: sanitize(value.artist),
       isPlaying: value.isPlaying === true,
       hasTrack: value.hasTrack === true,
-    })
+    }
+    updateTrayState(state)
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed() && isWindowRoute(window, 'widget')) {
+        window.webContents.send(IPC.widgetState, state)
+      }
+    }
+  })
+
+  ipcMain.handle(IPC.widgetCommand, (_event, rawCommand: unknown) => {
+    if (!['play-pause', 'next', 'previous'].includes(String(rawCommand))) return
+    getMainAppWindow()?.webContents.send(IPC.trayCommand, rawCommand)
+  })
+
+  ipcMain.handle(IPC.widgetMove, (event, rawDeltaX: unknown, rawDeltaY: unknown) => {
+    if (
+      typeof rawDeltaX !== 'number' || !Number.isFinite(rawDeltaX) ||
+      typeof rawDeltaY !== 'number' || !Number.isFinite(rawDeltaY)
+    ) return
+    const widget = BrowserWindow.fromWebContents(event.sender)
+    if (!widget || widget.isDestroyed()) return
+    const bounds = widget.getBounds()
+    widget.setPosition(
+      Math.round(bounds.x + Math.max(-80, Math.min(80, rawDeltaX))),
+      Math.round(bounds.y + Math.max(-80, Math.min(80, rawDeltaY))),
+    )
+  })
+
+  ipcMain.handle(IPC.widgetStateGet, () => getTrayState())
+
+  ipcMain.handle(IPC.widgetRestore, (event) => {
+    const widget = BrowserWindow.fromWebContents(event.sender)
+    widget?.hide()
+    const mainAppWindow = getMainAppWindow()
+    if (!mainAppWindow) return
+    if (mainAppWindow.isMinimized()) mainAppWindow.restore()
+    mainAppWindow.show()
+    mainAppWindow.focus()
+  })
+
+  ipcMain.handle(IPC.widgetClose, (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.hide()
   })
 
   ipcMain.handle(IPC.setLocale, (event, rawLocale: unknown) => {
@@ -468,4 +536,118 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle(IPC.createBackup, () => createAutomaticBackup(app.getPath('userData')))
+
+  /* ------------------------------ Skins / Temas ---------------------------- */
+
+  const broadcastSkin = (skin: InstalledSkin | null, excludeSender?: Electron.WebContents) => {
+    applyWindowMaterialToAllWindows(skin)
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed() && window.webContents !== excludeSender) {
+        window.webContents.send(IPC.skinChanged, skin)
+      }
+    }
+  }
+
+  ipcMain.handle(IPC.skinsList, () => listInstalledSkins())
+
+  ipcMain.handle(IPC.skinsGetActive, () => getActiveSkin())
+
+  const syncWallpaperIfNeeded = async (skin: InstalledSkin | null): Promise<InstalledSkin | null> => {
+    if (!skin || !skin.theme.background.sourceUrl) return skin
+    if (!hasCachedRemoteWallpaper(skin)) {
+      const synced = await syncRemoteWallpaper(skin.manifest.id)
+      return synced?.skin ?? skin
+    }
+    // Ya existe en caché local: devolvemos al instante y verificamos en segundo plano si cambió.
+    void syncRemoteWallpaper(skin.manifest.id).then((result) => {
+      if (result?.updated && getActiveSkin()?.manifest.id === result.skin.manifest.id) {
+        broadcastSkin(result.skin)
+      }
+    })
+    return skin
+  }
+
+  ipcMain.handle(IPC.skinsApply, async (_event, rawId: unknown) => {
+    const skinId = rawId === null || rawId === undefined ? null : requireString(rawId, 'skinId')
+    let active = setActiveSkinId(skinId)
+    active = await syncWallpaperIfNeeded(active)
+    broadcastSkin(active)
+    return active
+  })
+
+  ipcMain.handle(IPC.skinsPreview, (event, rawSkin: unknown) => {
+    const skin = rawSkin && typeof rawSkin === 'object' ? (rawSkin as InstalledSkin) : null
+    broadcastSkin(skin, event.sender)
+  })
+
+  ipcMain.handle(IPC.skinsSave, async (_event, rawPayload: unknown) => {
+    const payload = requireObject(rawPayload, 'payload') as unknown as SkinSavePayload
+    let saved = saveSkinPackage(payload)
+    setActiveSkinId(saved.manifest.id)
+    saved = (await syncWallpaperIfNeeded(saved)) ?? saved
+    broadcastSkin(saved)
+    return saved
+  })
+
+  ipcMain.handle(IPC.skinsImport, async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const options: Electron.OpenDialogOptions = {
+      title: 'Importar plugin visual (.mcskin / .json)',
+      buttonLabel: 'Importar skin',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Plugins visuales de MusicCheck', extensions: ['mcskin', 'json'] },
+      ],
+    }
+    const result = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options)
+    if (result.canceled || result.filePaths.length === 0) return null
+
+    let imported = importSkinFromFile(result.filePaths[0])
+    setActiveSkinId(imported.manifest.id)
+    imported = (await syncWallpaperIfNeeded(imported)) ?? imported
+    broadcastSkin(imported)
+    return imported
+  })
+
+  ipcMain.handle(IPC.skinsExport, async (event, rawId: unknown) => {
+    const skinId = requireString(rawId, 'skinId')
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const options: Electron.SaveDialogOptions = {
+      title: 'Exportar plugin visual (.mcskin)',
+      defaultPath: path.join(app.getPath('documents'), `${skinId}.mcskin`),
+      filters: [{ name: 'Plugin visual MusicCheck', extensions: ['mcskin'] }],
+    }
+    const result = window
+      ? await dialog.showSaveDialog(window, options)
+      : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return null
+    return exportSkinToFile(skinId, result.filePath)
+  })
+
+  ipcMain.handle(IPC.skinsSelectWallpaper, async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const options: Electron.OpenDialogOptions = {
+      title: 'Seleccionar fondo de pantalla para la skin',
+      buttonLabel: 'Usar fondo',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Imágenes', extensions: ['webp', 'png', 'jpg', 'jpeg', 'avif', 'gif'] },
+      ],
+    }
+    const result = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options)
+    if (result.canceled || result.filePaths.length === 0) return null
+    const filePath = result.filePaths[0]
+    const previewDataUrl = readWallpaperPreviewDataUrl(filePath)
+    return { filePath, previewDataUrl }
+  })
+
+  ipcMain.handle(IPC.skinsDelete, (_event, rawId: unknown) => {
+    const skinId = requireString(rawId, 'skinId')
+    deleteInstalledSkin(skinId)
+    broadcastSkin(getActiveSkin())
+  })
 }

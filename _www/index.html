@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MusicCheck | Catálogo y revisión musical</title>
+<meta name="description" content="Organiza tus canciones, revisa tus mezclas y comparte la escucha en tu estudio. Prueba MusicCheck con un tour interactivo.">
+<link rel="stylesheet" href="tailwind.css">
+<link rel="stylesheet" href="style.css">
+<script src="icons.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body id="inicio">
+<header class="flex items-center justify-between mx-auto">
+<a href="#inicio" class="brand flex items-center gap-2"><i data-icon="AudioLines"></i>MusicCheck</a>
+<nav class="hidden md:flex items-center gap-9">
+<a href="#funciones">Funciones</a><button data-tour>Tour interactivo</button><a href="#faq">Preguntas frecuentes</a>
+</nav>
+<a class="btn glass" href="#demo">Explorar demo <i data-icon="ArrowUpRight"></i></a>
+</header>
+<main>
+<section class="hero text-center px-4">
+<div class="kicker flex items-center justify-center gap-3"><i data-icon="AudioWaveform"></i> Para productores y estudios</div>
+<h1>Tu música, <em>en orden.</em></h1>
+<p>Organiza tu catálogo, revisa cada mezcla y comparte sesiones de escucha desde tu escritorio. Todo en tu red local.</p>
+<div class="flex justify-center gap-3 flex-wrap">
+<button class="btn primary" data-tour><i data-icon="Play"></i> Iniciar tour</button>
+<a class="btn glass" href="#funciones">Ver funciones <i data-icon="ArrowDown"></i></a>
+</div>
+</section>
+
+<section id="demo" class="mx-auto" aria-label="Demo interactiva de MusicCheck">
+<div id="guide" hidden>
+<div class="flex items-center justify-between"><strong id="step"></strong><button id="exit" aria-label="Salir del tour"><i data-icon="X"></i></button></div>
+<p id="instruction" aria-live="polite"></p>
+<div class="flex gap-3 items-center"><button id="back">Anterior</button><button id="next" class="btn primary">Siguiente</button></div>
+</div>
+<div class="window">
+<div class="bar flex items-center justify-between relative">
+<div class="lights flex gap-2" aria-hidden="true"><b></b><b></b><b></b></div>
+<div class="absolute left-1/2 -translate-x-1/2 flex items-center gap-2"><i data-icon="AudioLines"></i>MusicCheck</div>
+<span class="flex items-center gap-2"><b></b>Demo interactiva</span>
+</div>
+<div class="workspace">
+<aside>
+<small>Biblioteca</small>
+<button data-view="all"><i data-icon="Library"></i>Catálogo</button>
+<button data-view="artists"><i data-icon="Users"></i>Artistas</button>
+<button data-view="lists"><i data-icon="ListMusic"></i>Playlists</button>
+<button data-view="lan"><i data-icon="Radio"></i>Sesión LAN</button>
+<div class="desktop"><small>Playlists</small>
+<button data-view="studio"><i data-icon="Disc3"></i>Sesión de estudio</button>
+<button data-view="final"><i data-icon="Disc3"></i>Mezclas finales</button></div>
+</aside>
+<div class="catalog">
+<div class="flex items-center gap-2 mb-4">
+<h2 id="title" class="mr-auto">Catálogo</h2>
+<label class="search flex items-center gap-2"><i data-icon="Search"></i><input id="search" type="search" placeholder="Buscar..." aria-label="Buscar canción o artista"></label>
+<button class="square" id="filter" aria-label="Filtrar por estado" aria-expanded="false"><i data-icon="SlidersHorizontal"></i></button>
+</div>
+<select id="states" aria-label="Estado para filtrar" hidden></select>
+<div id="songs"></div>
+</div>
+<div id="review"></div>
+</div>
+<div id="player" class="flex items-center gap-4"></div>
+</div>
+<div class="caption flex items-center justify-center gap-2"><i data-icon="MousePointer2"></i> Prueba los controles con canciones ficticias y reproducción simulada sin audio.</div>
+</section>
+
+<section class="info mx-auto" id="funciones">
+<div class="kicker">Funciones</div>
+<h2>Del primer boceto a la mezcla final</h2>
+<div class="grid md:grid-cols-3 gap-8">
+<article><i data-icon="FolderOpen"></i><h3>Reúne tus temas</h3><p>Elige una carpeta y MusicCheck leerá las carátulas y los datos de cada archivo. Busca por artista o arma una playlist para la próxima sesión.</p></article>
+<article><i data-icon="ListChecks"></i><h3>Registra cada revisión</h3><p>Puntúa una mezcla, anota los cambios que pidió tu cliente y marca qué falta revisar en la letra, las voces, el beat, la mezcla y el máster.</p></article>
+<article><i data-icon="Radio"></i><h3>Escucha con tu cliente</h3><p>Abre una sesión en la red local del estudio. Con el código QR, tus invitados pueden pedir canciones desde el teléfono.</p></article>
+</div>
+<button class="btn primary" data-tour>Probar el tour <i data-icon="ArrowRight"></i></button>
+</section>
+<section class="info mx-auto" id="faq">
+<h2>Preguntas frecuentes</h2>
+<details><summary>¿Tengo que subir mi música a internet?</summary><p>No. La aplicación de escritorio lee los archivos de tus carpetas y guarda el catálogo en tu equipo. La demo web solo usa ejemplos y se reinicia al recargar la página.</p></details>
+<details><summary>¿Qué formatos puedo importar?</summary><p>MusicCheck reconoce archivos MP3, WAV, FLAC, M4A y OGG.</p></details>
+<details><summary>¿Puede participar alguien fuera del estudio?</summary><p>Para entrar en una sesión LAN, el teléfono y el equipo que reproduce la música deben estar conectados a la misma red local.</p></details>
+<details><summary>¿Cómo respaldo mis revisiones?</summary><p>Desde la aplicación puedes exportar el catálogo, las notas y las playlists a un archivo JSON. Guarda una copia de los audios por separado.</p></details>
+</section>
+</main>
+<footer class="flex justify-between mx-auto"><a href="#inicio" class="brand">MusicCheck</a><a href="#inicio">Volver arriba ↑</a></footer>
+</body></html>

@@ -57,6 +57,15 @@ export function registerMediaScheme(): void {
         corsEnabled: true,
       },
     },
+    {
+      scheme: 'skin',
+      privileges: {
+        standard: true,
+        secure: true,
+        supportFetchAPI: true,
+        corsEnabled: true,
+      },
+    },
   ])
 }
 

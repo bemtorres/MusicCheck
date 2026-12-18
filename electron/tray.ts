@@ -180,6 +180,10 @@ export function updateTrayState(next: TrayState): void {
   refreshTray()
 }
 
+export function getTrayState(): TrayState {
+  return state
+}
+
 /** Cambia el idioma del menú de la bandeja. */
 export function setTrayLocale(locale: TrayLocale): void {
   trayLocale = locale

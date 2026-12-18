@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, FolderOpen, ListMusic, Radio, Sparkles, Star } from 'lucide-react'
 import { LOCALES, useI18n } from '@/i18n'
+import { getReactBitsEnabled, saveReactBitsEnabled } from '@/lib/reactbits'
 
 const ONBOARDING_KEY = 'musiccheck.onboarding.dismissed'
 
@@ -45,6 +46,7 @@ export function Onboarding() {
   const [visible, setVisible] = useState(() => !wasDismissed())
   const [stepIndex, setStepIndex] = useState(0)
   const [remember, setRemember] = useState(false)
+  const [reactBitsEnabled, setReactBitsEnabled] = useState(getReactBitsEnabled)
   const step = steps[stepIndex]
   const Icon = step.icon
   const last = stepIndex === steps.length - 1
@@ -113,6 +115,15 @@ export function Onboarding() {
                 ))}
               </div>
             </div>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent/[0.06] p-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-mist-200">ReactBits · Motion UI</p>
+              <p className="mt-0.5 text-[10px] text-mist-600">Activa microanimaciones y fondos interactivos para tu estudio.</p>
+              <a className="mt-1 inline-block text-[9px] text-accent hover:underline" href="https://reactbits.dev/" target="_blank" rel="noreferrer">Explorar reactbits.dev</a>
+            </div>
+            <input type="checkbox" checked={reactBitsEnabled} onChange={(event) => { setReactBitsEnabled(event.target.checked); saveReactBitsEnabled(event.target.checked) }} className="checkbox-accent" aria-label="Activar ReactBits" />
           </div>
 
           <AnimatePresence mode="wait" initial={false}>
