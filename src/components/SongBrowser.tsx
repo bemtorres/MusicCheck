@@ -17,6 +17,7 @@ import { errorMessage, formatCount, formatDuration } from '@/lib/format'
 import { useLibrary } from '@/state/LibraryContext'
 import { useI18n } from '@/i18n'
 import { CoverArt } from '@/components/CoverArt'
+import { YouTubePlayer } from '@/components/YouTubePlayer'
 import { Player } from '@/components/Player'
 import { SongContextMenu } from '@/components/SongContextMenu'
 import { Stars } from '@/components/Stars'
@@ -53,7 +54,10 @@ function SkeletonRows() {
   )
 }
 
+import { useYouTubeEnabled } from '@/lib/youtube'
+
 export function SongBrowser() {
+  const web = useYouTubeEnabled()
   const {
     activeRoot,
     visibleSongs,
@@ -156,7 +160,7 @@ export function SongBrowser() {
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t('Buscar por título, letra o notas…')}
             className="field py-2 pl-9 pr-8 text-[12.5px] [&::-webkit-search-cancel-button]:hidden"
-            disabled={!activeRoot}
+            disabled={!activeRoot && !web}
             aria-label={t('Buscar canciones')}
           />
           {filters.search ? (
@@ -256,7 +260,7 @@ export function SongBrowser() {
               <span>{t('Formato')}</span>
               <select className="field filter-control" value={filters.format ?? ''} onChange={(event) => setAdvancedFilters({ format: event.target.value || null })}>
                 <option value="">{t('Todos')}</option>
-                {['MP3', 'WAV', 'FLAC', 'M4A', 'OGG'].map((format) => <option key={format} value={format}>{format}</option>)}
+                {['MP3', 'WAV', 'FLAC', 'M4A', 'OGG', ...(web ? ['WEB'] : [])].map((format) => <option key={format} value={format}>{format}</option>)}
               </select>
             </label>
             <label className="filter-field min-w-36">
@@ -311,7 +315,7 @@ export function SongBrowser() {
             <Loader2 className="size-5 animate-spin text-accent" />
             <p className="text-[12px]">{t('Abriendo catálogo local…')}</p>
           </div>
-        ) : !activeRoot ? (
+        ) : !activeRoot && !web && !activePlaylist ? (
           <div className="flex h-full items-center justify-center p-8 text-center">
             <div className="max-w-sm">
               <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl border border-ink-600 bg-ink-850">
@@ -475,6 +479,7 @@ export function SongBrowser() {
                     <td className="min-w-0 py-2 pr-3">
                       <div className="flex min-w-0 items-center gap-2.5">
                         <CoverArt
+                          youtube={song.format === 'WEB'}
                           coverPath={song.cover_path}
                           alt=""
                           className="size-8 rounded-md border border-ink-600"
@@ -511,7 +516,7 @@ export function SongBrowser() {
                         {song.format}
                       </span>
                       <p className="text-[10px] tabular-nums text-mist-600">
-                        {formatDuration(song.duration_sec)}
+                        {song.format === 'WEB' ? (song.file_path.includes('/playlist?') ? t('Lista') : 'YouTube') : formatDuration(song.duration_sec)}
                       </p>
                     </td>
 
@@ -587,7 +592,7 @@ export function SongBrowser() {
           </table>
         )}
 
-        {!isBootstrapping && activeRoot && !isLoadingSongs && visibleSongs.length === 0 ? (
+        {!isBootstrapping && (activeRoot || web || activePlaylist) && !isLoadingSongs && visibleSongs.length === 0 ? (
           <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 p-8 text-center">
             <div className="flex size-11 items-center justify-center rounded-xl border border-ink-600 bg-ink-850">
               {isPlaylist ? (
@@ -658,6 +663,7 @@ export function SongBrowser() {
         />
       ) : null}
 
+      <YouTubePlayer />
       <Player />
     </main>
   )

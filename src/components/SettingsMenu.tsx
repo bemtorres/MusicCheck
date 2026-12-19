@@ -39,12 +39,15 @@ const EFFECT_ICONS: Record<EffectsId, typeof Minus> = {
   rainbow: Sparkles,
 }
 
-type SettingsSection = 'appearance' | 'skins' | 'audio' | 'language' | 'backup' | 'about'
+import { enableYouTube, useYouTubeEnabled } from '@/lib/youtube'
+
+type SettingsSection = 'youtube' | 'appearance' | 'skins' | 'audio' | 'language' | 'backup' | 'about'
 
 const SETTINGS_SECTIONS: ReadonlyArray<{ id: SettingsSection; label: string }> = [
   { id: 'appearance', label: 'Apariencia' },
   { id: 'skins', label: 'Skins & Studio' },
   { id: 'audio', label: 'Audio' },
+  { id: 'youtube', label: 'YouTube' },
   { id: 'language', label: 'Idioma' },
   { id: 'backup', label: 'Datos y backup' },
   { id: 'about', label: 'Acerca de' },
@@ -54,6 +57,7 @@ export function SettingsMenu({ standalone = false }: { standalone?: boolean }) {
   const { t, locale, setLocale } = useI18n()
   const { appInfo, notify } = useLibrary()
 
+  const youtube = useYouTubeEnabled()
   const [theme, setTheme] = useState<ThemeId>(getStoredTheme)
   const [effects, setEffects] = useState<EffectsId>(getStoredEffects)
   const [rhythmEnabled, setRhythmEnabled] = useState(getStoredRhythmEnabled)
@@ -343,6 +347,15 @@ export function SettingsMenu({ standalone = false }: { standalone?: boolean }) {
             </div>
           ) : null}
 
+          {showSection('youtube') && (
+            <label className="my-3 flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-ink-700 bg-ink-900/60 p-4">
+              <span>
+                <span className="block text-sm font-medium text-mist-100">{t('Activar YouTube')}</span>
+                <span className="mt-1 block text-xs leading-relaxed text-mist-400">{t('Muestra YouTube en la barra lateral. Abrir un video o una lista conecta con YouTube y pausa el audio local.')}</span>
+              </span>
+              <input type="checkbox" className="checkbox-accent" checked={youtube} onChange={e => enableYouTube(e.target.checked)} />
+            </label>
+          )}
           {showSection('language') ? (
             <div id="settings-language" className={standalone ? '' : 'mt-3 border-t border-ink-700 pt-3'}>
               <div className="flex items-center justify-between">

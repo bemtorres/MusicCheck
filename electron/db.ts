@@ -1,3 +1,4 @@
+import { validLink, type YouTubeLink } from '../shared/youtube'
 import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
@@ -185,6 +186,7 @@ export function initDatabase(userDataPath: string): void {
   database.pragma('busy_timeout = 5000')
 
   migrate(database)
+  migrateYouTubeLinks()
 }
 
 export function getDatabasePath(): string {
@@ -431,14 +433,14 @@ export function listRootPaths(): string[] {
 /*                                 Artistas                                   */
 /* -------------------------------------------------------------------------- */
 
-export function listArtists(rootPath: string | null): ArtistWithCount[] {
+export function listArtists(rootPath: string | null, includeWeb = false): ArtistWithCount[] {
   const prefix = rootPath ? prefixForQuery(rootPath) : null
 
   const sql = `
     SELECT a.*, COUNT(s.id) AS song_count
     FROM artists a
     JOIN songs s ON s.artist_id = a.id
-      ${prefix ? 'AND instr(lower(s.file_path), @prefix) = 1' : ''}
+      AND ${catalogScope(rootPath, includeWeb)}
     GROUP BY a.id
     ORDER BY a.name COLLATE NOCASE ASC
   `
@@ -735,12 +737,49 @@ export function getSongPlaylistIds(songId: number): number[] {
 /*                                  Canciones                                 */
 /* -------------------------------------------------------------------------- */
 
+export function saveWebLink(link: YouTubeLink): Song {
+  const db = getDb()
+  const url = link.kind === 'playlist'
+    ? 'https://www.youtube.com/playlist?list=' + link.id
+    : 'https://www.youtube.com/watch?v=' + link.id
+  const previous = db.prepare('SELECT id FROM songs WHERE file_path = ?').get(url) as { id: number } | undefined
+  if (previous) return getSong(previous.id)!
+  const artist = upsertArtistByName('YouTube')
+  const now = nowIso()
+  const result = db.prepare(`INSERT INTO songs
+    (artist_id, title, file_path, file_name, format, created_at, updated_at)
+    VALUES (?, ?, ?, ?, 'WEB', ?, ?)`).run(artist, link.title, url, link.id, now, now)
+  return getSong(Number(result.lastInsertRowid))!
+}
+
+function migrateYouTubeLinks() {
+  const db = getDb()
+  const rows = db.prepare("SELECT key, value FROM settings WHERE key GLOB 'youtube:video:*' OR key GLOB 'youtube:playlist:*'").all() as { key: string; value: string }[]
+  db.transaction(() => {
+    for (const row of rows) {
+      let link: YouTubeLink
+      try { link = JSON.parse(row.value) } catch { continue }
+      if (!validLink(link)) continue
+      saveWebLink(link)
+      db.prepare('DELETE FROM settings WHERE key = ?').run(row.key)
+    }
+  })()
+}
+
+// Los videos son globales. El escáner solo gestiona rutas del disco.
+function catalogScope(root: string | null, includeWeb: boolean) {
+  if (!root) return includeWeb ? "s.format = 'WEB'" : "s.format <> 'WEB'"
+  const local = 'instr(lower(s.file_path), @prefix) = 1'
+  return includeWeb ? '(' + local + " OR s.format = 'WEB')" : local
+}
+
 export function listSongs(filter: SongFilter): Song[] {
   const where: string[] = []
   const params: Record<string, string | number> = {}
 
+  if (!filter.rootPath) where.push(catalogScope(null, !!filter.includeWeb))
   if (filter.rootPath) {
-    where.push('instr(lower(s.file_path), @prefix) = 1')
+    where.push(catalogScope(filter.rootPath, !!filter.includeWeb))
     params.prefix = prefixForQuery(filter.rootPath)
   }
 
@@ -825,7 +864,7 @@ export function getSong(songId: number): Song | null {
 
 export function getSongFilePath(songId: number): string | null {
   const row = getDb()
-    .prepare('SELECT file_path FROM songs WHERE id = ?')
+    .prepare("SELECT file_path FROM songs WHERE id = ? AND format <> 'WEB'")
     .get(songId) as { file_path: string } | undefined
   return row?.file_path ?? null
 }
@@ -968,7 +1007,7 @@ export function updateSongCover(songId: number, coverPath: string | null): Song 
   return updated
 }
 
-export function getStats(rootPath: string | null): LibraryStats {
+export function getStats(rootPath: string | null, includeWeb = false): LibraryStats {
   const prefix = rootPath ? prefixForQuery(rootPath) : null
   const params = prefix ? { prefix } : {}
 
@@ -981,8 +1020,7 @@ export function getStats(rootPath: string | null): LibraryStats {
          COALESCE(SUM(CASE WHEN status = 'needs_work' THEN 1 ELSE 0 END), 0) AS needs_work,
          COALESCE(SUM(CASE WHEN status = 'rejected'   THEN 1 ELSE 0 END), 0) AS rejected,
          COALESCE(SUM(CASE WHEN missing = 1           THEN 1 ELSE 0 END), 0) AS missing
-       FROM songs
-       ${prefix ? 'WHERE instr(lower(file_path), @prefix) = 1' : ''}`,
+       FROM songs s WHERE ${catalogScope(rootPath, includeWeb)}`,
     )
     .get(params) as LibraryStats
 

@@ -1,0 +1,5 @@
+.expo/
+dist/
+android/.gradle/
+android/local.properties
+ios/Pods/

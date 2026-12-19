@@ -25,6 +25,12 @@ import type { InstalledSkin, SkinSavePayload } from './skins'
  * `contextBridge`. Es la única superficie de comunicación permitida.
  */
 export interface MusicCheckApi {
+  onBandControl(callback: (control: import('./band-protocol').BandControl) => void): () => void
+  onBandSelect(callback: (song: Song) => void): () => void
+  bandCommand(command: import('./band-protocol').BandCommand): Promise<void>
+  bandStatus(): Promise<{ info: import('./band-protocol').BandInfo | null; addresses: { name: string; address: string }[] }>
+  onBandChange(callback: (info: import('./band-protocol').BandInfo | null) => void): () => void
+  bandPosition(position: import('./band-protocol').BandPosition): void
   selectFolder(): Promise<Root | null>
   listRoots(): Promise<Root[]>
   getActiveRoot(): Promise<Root | null>
@@ -39,12 +45,14 @@ export interface MusicCheckApi {
   undoSong(songId: number): Promise<Song>
   selectCover(songId: number): Promise<Song | null>
   removeCover(songId: number): Promise<Song>
-  getStats(rootPath: string | null): Promise<LibraryStats>
+  getStats(rootPath: string | null, includeWeb?: boolean): Promise<LibraryStats>
   revealSong(songId: number): Promise<void>
 
-  listArtists(rootPath: string | null): Promise<ArtistWithCount[]>
+  listArtists(rootPath: string | null, includeWeb?: boolean): Promise<ArtistWithCount[]>
   updateArtist(artistId: number, patch: ArtistPatch): Promise<ArtistWithCount>
 
+  addYouTubeLink(link: import('./youtube').YouTubeLink): Promise<Song>
+  removeYouTubeLink(id: number): Promise<void>
   listPlaylists(): Promise<Playlist[]>
   createPlaylist(name: string): Promise<Playlist>
   renamePlaylist(playlistId: number, name: string): Promise<Playlist>

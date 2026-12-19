@@ -31,10 +31,13 @@ function readInitialVolume(): number {
 }
 
 export function Player() {
-  const { track, queue, playSong, playSignal } = useLibrary()
+  const { track, queue, playSong, playSignal, video } = useLibrary()
   const { t } = useI18n()
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  useEffect(() => {
+    if (video) audioRef.current?.pause()
+  }, [video])
   const trackRef = useRef(track)
   const queueRef = useRef(queue)
   const previousVolumeRef = useRef(0.8)
@@ -63,7 +66,7 @@ export function Player() {
   })
 
   const trackId = track?.id ?? null
-  const trackPath = track?.file_path ?? null
+  const trackPath = track?.format === 'WEB' ? null : track?.file_path ?? null
   const trackMissing = track?.missing ?? false
 
   // Inicializar AudioContext y grafo de audio (una sola vez por elemento audio).
@@ -331,6 +334,7 @@ export function Player() {
     const current = trackRef.current
     if (!audio || !current || current.missing) return
 
+    if (current.format === 'WEB') return playSong(current)
     await ensureAudioGraph()
 
     if (audio.paused) {
@@ -352,7 +356,7 @@ export function Player() {
     } else {
       audio.pause()
     }
-  }, [ensureAudioGraph])
+  }, [ensureAudioGraph, playSong])
 
   const goToOffset = useCallback(
     (offset: 1 | -1) => {
@@ -375,7 +379,7 @@ export function Player() {
   /* -------------------------- Puente host LAN ---------------------------- */
 
   useEffect(() => {
-    queueRef.current = queue
+    queueRef.current = queue.filter(song => song.format !== 'WEB')
   }, [queue])
 
   // Comparte la cola visible del host (más el tema actual si quedó fuera por
@@ -384,7 +388,7 @@ export function Player() {
     const currentQueue = queueRef.current
     const current = trackRef.current
     const shareSongs =
-      current && !currentQueue.some((song) => song.id === current.id)
+      current && current.format !== 'WEB' && !currentQueue.some((song) => song.id === current.id)
         ? [...currentQueue, current]
         : currentQueue
     if (shareSongs.length === 0) return
@@ -412,7 +416,7 @@ export function Player() {
   const reportLanState = useCallback(() => {
     const audio = audioRef.current
     const current = trackRef.current
-    if (!audio || !current) return
+    if (!audio || !current || current.format === 'WEB') return
 
     const currentQueue = queueRef.current
     const index = currentQueue.findIndex((song) => song.id === current.id)
@@ -441,6 +445,53 @@ export function Player() {
     reportLanState()
   }, [isPlaying, trackId, reportLanState])
 
+  // El ensayo usa la posición real aunque el cliente LAN web esté apagado.
+  const [bandActive, setBandActive] = useState(false)
+  useEffect(() => window.musiccheck.onBandSelect(playSong), [playSong])
+  useEffect(() => {
+    void window.musiccheck.bandStatus().then(({ info }) => setBandActive(!!info))
+    return window.musiccheck.onBandChange(info => setBandActive(!!info))
+  }, [])
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio || !bandActive) return
+    const report = () => window.musiccheck.bandPosition({
+      songId: trackPath && !trackMissing ? trackId : null,
+      playing: !audio.paused && !audio.ended && audio.readyState >= 3,
+      positionSec: audio.currentTime || 0,
+    })
+    report()
+    const events = ['playing', 'pause', 'seeked', 'waiting', 'ended']
+    events.forEach(event => audio.addEventListener(event, report))
+    const timer = window.setInterval(report, 750)
+    const unsubscribe = window.musiccheck.onBandControl(command => {
+      const current = trackRef.current
+      if (!current || command.songId !== current.id || current.missing || current.format === 'WEB') return
+      if (command.action === 'pause') {
+        audio.pause()
+      } else if (command.action === 'play') {
+        setPlaybackError(null)
+        void ensureAudioGraph().then(() => {
+          if (trackRef.current?.id === command.songId && audio.paused) return audio.play()
+        }).catch(error => setPlaybackError(errorMessage(error)))
+        return
+      } else if (command.action === 'seek' || command.action === 'skip') {
+        const target = command.action === 'seek' ? command.positionSec : audio.currentTime + command.seconds
+        const duration = Number.isFinite(audio.duration) ? audio.duration : current.duration_sec
+        if (!Number.isFinite(target) || duration <= 0) return
+        audio.currentTime = Math.max(0, Math.min(target, duration))
+        setCurrentTime(audio.currentTime)
+      }
+      report()
+      reportLanState()
+    })
+    return () => {
+      unsubscribe()
+      window.clearInterval(timer)
+      events.forEach(event => audio.removeEventListener(event, report))
+    }
+  }, [bandActive, trackId, trackMissing, trackPath, ensureAudioGraph, reportLanState])
+
   // Controles enviados por los clientes de la sesión LAN.
   useEffect(() => {
     return window.musiccheck.onLanControl((control) => {
@@ -455,7 +506,7 @@ export function Player() {
           else reportLanState()
           return
         }
-        if (current.missing) {
+        if (current.missing || current.format === 'WEB') {
           reportLanState()
           return
         }
@@ -500,7 +551,7 @@ export function Player() {
   }, [ensureAudioGraph, goNext, goPrevious, playSong, reportLanState])
 
   useEffect(() => {
-    if (playSignal === 0) return
+    if (playSignal === 0 || trackRef.current?.format === 'WEB') return
     const audio = audioRef.current
     const current = trackRef.current
     if (!audio || !current || current.missing) return
@@ -593,6 +644,7 @@ export function Player() {
       const target = event.target as HTMLElement | null
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
 
+      if (document.querySelector('dialog[open], [data-video-dock]')) return
       if (event.code === 'Space') {
         event.preventDefault()
         togglePlay()
@@ -615,7 +667,7 @@ export function Player() {
   const disabledTransport = !canPlay
 
   return (
-    <div className="audio-player-widget neon-panel">
+    <div hidden={!!video} className="audio-player-widget neon-panel">
       {/* crossOrigin es necesario para que Web Audio (ecualizador/visualizador)
           no silencie el audio: fuerza una petición CORS a media:// (ver electron/media.ts). */}
       <audio
@@ -634,7 +686,11 @@ export function Player() {
             setDuration(event.currentTarget.duration)
           }
         }}
-        onPlay={() => {
+        onPlay={(event) => {
+          if (video) {
+            event.currentTarget.pause()
+            return
+          }
           setIsPlaying(true)
           setPlaybackError(null)
         }}
@@ -649,6 +705,7 @@ export function Player() {
 
       <div className="widget-detail-content flex items-center gap-3">
         <CoverArt
+          youtube={track?.format === 'WEB'}
           coverPath={track?.cover_path}
           alt={track ? t('Portada de {title}', { title: track.title }) : ''}
           className="size-10 rounded-lg border border-ink-600"
@@ -770,6 +827,9 @@ export function Player() {
       </div>
 
       {/* Visualización de audio */}
+      {track?.format === 'WEB' ? (
+        <button className="toolbar-button mt-2" onClick={togglePlay}>▶ YouTube · WEB</button>
+      ) : <>
       {rhythmEnabled ? (
         <div className="widget-detail-content"><AudioVisualizer analyserRef={analyserRef} active={isPlaying} mode={visualizerMode} onDoubleClick={cycleVisualizerMode} /></div>
       ) : null}
@@ -794,6 +854,7 @@ export function Player() {
         </span>
       </div>
 
+      </>}
       <div className="widget-detail-content mt-3 flex items-center gap-4 border-t border-ink-700 pt-2.5">
         <label className="flex cursor-pointer items-center gap-2 text-[11px] text-mist-300">
           <input

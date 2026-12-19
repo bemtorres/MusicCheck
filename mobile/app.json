@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "MusicCheck · Conectar banda",
+    "slug": "musiccheck-mobile",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "scheme": "musiccheck",
+    "android": {
+      "package": "com.musiccheck.mobile",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.musiccheck.mobile",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "MusicCheck se conecta al computador del director para seguir el ensayo.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Escanea la invitación del director para unirte al ensayo.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "expo-audio"
+    ]
+  }
+}

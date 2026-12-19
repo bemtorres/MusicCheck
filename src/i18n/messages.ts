@@ -4,6 +4,19 @@
  * técnico. Los marcadores `{nombre}` se sustituyen en tiempo de ejecución.
  */
 export const EN: Record<string, string> = {
+  'Eliminar del catálogo': 'Remove from catalog',
+  '¿Eliminar del catálogo junto con sus evaluaciones y notas?': 'Remove from the catalog along with ratings and notes?',
+  'No se pudo guardar el cambio': 'Could not save the change',
+  'Lista': 'Playlist',
+  'Introduce un enlace de video o lista de YouTube válido.': 'Enter a valid YouTube video or playlist link.',
+  'Guardar y abrir': 'Save and open',
+  'Nombre opcional': 'Optional name',
+  'Enlace de video o lista': 'Video or playlist link',
+  'Pantalla completa no disponible': 'Full screen unavailable',
+  'Pantalla completa': 'Full screen',
+  'Volver a la lista': 'Back to list',
+  'Muestra YouTube en la barra lateral. Abrir un video o una lista conecta con YouTube y pausa el audio local.': 'Show YouTube in the sidebar. Opening a video or playlist connects to YouTube and pauses local audio.',
+  'Activar YouTube': 'Enable YouTube',
   /* ------------------------------- Comunes -------------------------------- */
   Cerrar: 'Close',
   Cancelar: 'Cancel',
@@ -96,7 +109,9 @@ export const EN: Record<string, string> = {
   'No se pudo crear la copia: {error}': 'Could not create the copy: {error}',
 
   /* -------------------------------- Sidebar ------------------------------- */
-  'Carpeta activa': 'Active folder',
+  Carpetas: 'Folders',
+  Carpeta: 'Folder',
+  'Añadir carpeta': 'Add folder',
   '{count} fuentes': '{count} sources',
   'Aún no hay biblioteca': 'No library yet',
   'Elige la carpeta raíz donde viven tus temas.':
@@ -442,6 +457,19 @@ export const EN: Record<string, string> = {
 }
 
 export const PT: Record<string, string> = {
+  'Eliminar del catálogo': 'Remover do catálogo',
+  '¿Eliminar del catálogo junto con sus evaluaciones y notas?': 'Remover do catálogo junto com as avaliações e notas?',
+  'No se pudo guardar el cambio': 'Erro ao salvar a alteração',
+  'Lista': 'Lista',
+  'Introduce un enlace de video o lista de YouTube válido.': 'Insira um link válido de vídeo ou lista do YouTube.',
+  'Guardar y abrir': 'Salvar e abrir',
+  'Nombre opcional': 'Nome opcional',
+  'Enlace de video o lista': 'Link do vídeo ou da lista',
+  'Pantalla completa no disponible': 'Tela cheia indisponível',
+  'Pantalla completa': 'Tela cheia',
+  'Volver a la lista': 'Voltar à lista',
+  'Muestra YouTube en la barra lateral. Abrir un video o una lista conecta con YouTube y pausa el audio local.': 'Mostra o YouTube na barra lateral. Abrir um vídeo ou uma lista conecta ao YouTube e pausa o áudio local.',
+  'Activar YouTube': 'Ativar YouTube',
   /* ------------------------------- Comunes -------------------------------- */
   Cerrar: 'Fechar',
   Cancelar: 'Cancelar',
@@ -526,7 +554,9 @@ export const PT: Record<string, string> = {
   'Apariencia e idioma': 'Aparência e idioma',
 
   /* -------------------------------- Sidebar ------------------------------- */
-  'Carpeta activa': 'Pasta ativa',
+  Carpetas: 'Pastas',
+  Carpeta: 'Pasta',
+  'Añadir carpeta': 'Adicionar pasta',
   '{count} fuentes': '{count} fontes',
   'Aún no hay biblioteca': 'Ainda não há biblioteca',
   'Elige la carpeta raíz donde viven tus temas.':

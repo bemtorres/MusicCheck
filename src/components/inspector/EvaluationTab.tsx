@@ -182,7 +182,7 @@ export function EvaluationTab({ song }: { song: Song }) {
       {/* Archivo */}
       <section className="rounded-xl border border-ink-700 bg-ink-900/60 p-3">
         <div className="flex items-center justify-between">
-          <span className="panel-label">{t('Archivo')}</span>
+          <span className="panel-label">{song.format === 'WEB' ? 'YouTube · WEB' : t('Archivo')}</span>
           <div className="flex items-center gap-0.5">
             <button
               type="button"
@@ -196,6 +196,7 @@ export function EvaluationTab({ song }: { song: Song }) {
             <button
               type="button"
               className="icon-button size-7"
+              hidden={song.format === 'WEB'}
               onClick={() => void revealSong(song.id)}
               title={t('Mostrar en el explorador')}
               aria-label={t('Mostrar en el explorador')}
@@ -212,7 +213,7 @@ export function EvaluationTab({ song }: { song: Song }) {
         <div className="mt-3 grid grid-cols-2 gap-2">
           {[
             [t('Formato'), song.format || '—'],
-            [t('Duración'), formatDuration(song.duration_sec)],
+            [t('Duración'), song.format === 'WEB' ? '—' : formatDuration(song.duration_sec)],
             [t('Bitrate'), formatBitrate(song.bitrate_kbps)],
             [t('Actualizado'), formatDate(song.updated_at)],
           ].map(([label, value]) => (

@@ -33,7 +33,7 @@ const TABS: Array<{ id: InspectorTab; label: string; icon: typeof SlidersHorizon
 ]
 
 export function Inspector() {
-  const { selectedSong, revealSong, refreshLibrary, notify } = useLibrary()
+  const { selectedSong, playSong, revealSong, refreshLibrary, notify } = useLibrary()
   const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<InspectorTab>('evaluation')
   const [coverBusy, setCoverBusy] = useState(false)
@@ -110,9 +110,9 @@ export function Inspector() {
             <button
               type="button"
               className="icon-button size-7"
-              onClick={() => void revealSong(selectedSong.id)}
-              title={t('Mostrar archivo en el explorador')}
-              aria-label={t('Mostrar archivo en el explorador')}
+              onClick={() => selectedSong.format === 'WEB' ? playSong(selectedSong) : void revealSong(selectedSong.id)}
+              title={selectedSong.format === 'WEB' ? 'YouTube' : t('Mostrar archivo en el explorador')}
+              aria-label={selectedSong.format === 'WEB' ? 'YouTube' : t('Mostrar archivo en el explorador')}
             >
               <ExternalLink className="size-3.5" />
             </button>
@@ -122,12 +122,13 @@ export function Inspector() {
         <div className="mt-2 flex items-start gap-3">
           <div className="relative shrink-0">
             <CoverArt
+              youtube={selectedSong.format === 'WEB'}
               coverPath={selectedSong.cover_path}
               alt={t('Portada de {title}', { title: selectedSong.title })}
               className="size-16 rounded-xl border border-ink-600"
               iconClassName="size-5 text-mist-500"
             />
-            <div className="absolute -bottom-1 -right-1 flex gap-0.5 rounded-md border border-ink-600 bg-ink-900 p-0.5 shadow-lg">
+            <div hidden={selectedSong.format === 'WEB'} className="absolute -bottom-1 -right-1 flex gap-0.5 rounded-md border border-ink-600 bg-ink-900 p-0.5 shadow-lg">
               <button type="button" className="icon-button size-6" onClick={() => void selectCover()} disabled={coverBusy} title={t('Cambiar carátula')} aria-label={t('Cambiar carátula')}>
                 {coverBusy ? <Loader2 className="size-3 animate-spin" /> : <ImagePlus className="size-3" />}
               </button>
@@ -153,7 +154,7 @@ export function Inspector() {
             </div>
 
             <p className="mt-1 text-[10px] tabular-nums text-mist-600">
-              {selectedSong.format} · {formatDuration(selectedSong.duration_sec)}
+              {selectedSong.format} · {selectedSong.format === 'WEB' ? 'YouTube' : formatDuration(selectedSong.duration_sec)}
             </p>
           </div>
         </div>

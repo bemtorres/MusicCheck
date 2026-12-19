@@ -3,6 +3,12 @@
  * el Main Process y el Preload.
  */
 export const IPC = {
+  bandControl: 'band:control',
+  bandSelect: 'band:select',
+  bandCommand: 'band:command',
+  bandStatus: 'band:status',
+  bandChange: 'band:change',
+  bandPosition: 'band:position',
   selectFolder: 'library:select-folder',
   listRoots: 'library:list-roots',
   getActiveRoot: 'library:get-active-root',
@@ -23,6 +29,8 @@ export const IPC = {
   listArtists: 'artists:list',
   updateArtist: 'artists:update',
 
+  addYouTubeLink: 'youtube:add',
+  removeYouTubeLink: 'youtube:remove',
   listPlaylists: 'playlists:list',
   createPlaylist: 'playlists:create',
   renamePlaylist: 'playlists:rename',

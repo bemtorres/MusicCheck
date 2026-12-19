@@ -32,7 +32,8 @@ const electronExe =
 const launchArgs = customExe
   ? [`--remote-debugging-port=${port}`]
   : [rootDir, `--remote-debugging-port=${port}`]
-const baseDir = path.join(os.tmpdir(), 'musiccheck-e2e')
+const youtubeOnly = process.argv.includes('--youtube')
+const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'musiccheck-e2e-'))
 const userData = path.join(baseDir, 'userdata')
 const library = path.join(baseDir, 'library')
 const artifactDir = path.join(rootDir, 'scripts', 'artifacts')
@@ -40,7 +41,7 @@ const screenshotPath = path.join(artifactDir, 'e2e.png')
 const playlistScreenshotPath = path.join(artifactDir, 'e2e-playlist.png')
 const themeScreenshotPath = path.join(artifactDir, 'e2e-theme.png')
 
-fs.rmSync(baseDir, { recursive: true, force: true })
+fs.mkdirSync(userData)
 fs.mkdirSync(artifactDir, { recursive: true })
 
 function writeWav(filePath, seconds, frequency) {
@@ -279,6 +280,192 @@ async function main() {
   await waitFor('document.readyState === "complete"', 'carga del documento')
   await waitFor('Boolean(document.querySelector("h1"))', 'render de React')
 
+  if (process.argv.includes('--band')) {
+    await evaluate(`window.musiccheck.scanLibrary(${selector})`)
+    await send('Page.reload', {ignoreCache:true})
+    await waitFor("document.querySelectorAll('tbody tr').length === 3", 'catalog')
+    await evaluate("document.querySelector('.onboarding-skip')?.click()")
+    await evaluate("document.querySelector('[data-band-launch]').click()")
+    await waitFor("!!document.querySelector('dialog[open] form')", 'director')
+    await evaluate("document.querySelector('dialog form').requestSubmit()")
+    await waitFor("!!document.querySelector('dialog img')", 'invitation')
+    const {info} = await evaluate('window.musiccheck.bandStatus()')
+    assert.equal(info.count,3)
+    assert.equal(await evaluate("window.musiccheck.lanInfo().then(i=>i.active)"),false)
+    const client = new WebSocket('ws://' + info.address + '/band')
+    const inbox = []
+    client.on('message', buf => inbox.push(JSON.parse(buf.toString())))
+    client.on('error', err => console.error(err.message))
+    try {
+      await new Promise((resolve,reject) => {client.once('open',resolve); client.once('error',reject)})
+      client.send(JSON.stringify({type:'band.join',version:1,supportsSelect:true,supportsTransport:true,name:'Camila',instrument:'Cantante',code:info.code}))
+      await waitFor("document.querySelector('dialog')?.textContent.includes('Admitir')", 'pending')
+      assert.deepEqual(inbox.map(m=>m.type),['band.pending'])
+      const moduleButton = label => `[...document.querySelectorAll('dialog button[aria-pressed]')].find(b=>b.textContent.includes('${label}'))`
+      assert.equal(await evaluate(moduleButton('Letra')+'.disabled'),true)
+      await evaluate(moduleButton('Repertorio')+'.click()')
+      await waitFor(moduleButton('Repertorio')+".getAttribute('aria-pressed')==='false'", 'individual modules')
+      await evaluate("[...document.querySelectorAll('dialog button')].find(b=>b.textContent.includes('Admitir')).click()")
+      await waitFor("document.querySelector('dialog')?.textContent.includes('En línea')", 'admission')
+      await evaluate(moduleButton('Repertorio')+'.click()')
+      await waitFor(moduleButton('Repertorio')+".getAttribute('aria-pressed')==='true'", 'live modules')
+      const assign = value => evaluate(`(() => {
+        const select = document.querySelector('[data-band-selector]')
+        select.value = '${value}'
+        select.dispatchEvent(new Event('change',{bubbles:true}))
+      })()`)
+      await assign('select')
+      await waitFor("window.musiccheck.bandStatus().then(s=>s.info.members[0].canSelect && !s.info.members[0].canControl)", 'change tracks only')
+      await assign('full')
+      await waitFor("window.musiccheck.bandStatus().then(s=>s.info.members[0].canControl)", 'full player')
+      const other = new WebSocket('ws://' + info.address + '/band')
+      await new Promise((resolve,reject) => {other.once('open',resolve); other.once('error',reject)})
+      other.send(JSON.stringify({type:'band.join',version:1,supportsSelect:true,supportsTransport:true,name:'Matías',instrument:'Baterista',code:info.code}))
+      await waitFor("document.querySelectorAll('dialog tbody tr').length === 2", 'participant rows')
+      assert.equal(await evaluate("document.querySelector('dialog tbody tr').textContent.includes('Matías')"),true)
+      assert.equal(await evaluate("document.querySelector('dialog table').scrollWidth <= document.querySelector('dialog table').parentElement.clientWidth+1"), true)
+      if (process.argv.includes('--capture-band')) {
+        const clip = await evaluate("(() => {const {x,y,width,height}=document.querySelector('dialog').getBoundingClientRect(); return {x,y,width,height,scale:1}})()")
+        const shot = await send('Page.captureScreenshot',{format:'png',clip})
+        fs.writeFileSync(path.join(artifactDir,'band.png'),Buffer.from(shot.data,'base64'))
+      }
+      other.close()
+      await evaluate("document.querySelector('dialog').close()")
+      await evaluate("document.querySelector('main tbody tr').click()")
+      await waitFor("!!document.querySelector('audio')?.src", 'song selected')
+      for (let i=0;i<50 && !inbox.some(m=>m.type==='band.state' && m.songId);i++) await new Promise(resolve=>setTimeout(resolve,100))
+      const snapshots = inbox.filter(m=>m.type==='band.snapshot')
+      assert.deepEqual(snapshots[0].modules,['now'])
+      const snapshot = snapshots.at(-1)
+      assert.deepEqual(snapshot.modules,['now','setlist'])
+      assert.equal(snapshot.songs.length,3)
+      assert.deepEqual(Object.keys(snapshot.songs[0]).sort(),['artist','duration','id','title'])
+      assert.ok(inbox.some(m=>m.type==='band.state' && m.songId===snapshot.songs[0].id))
+      assert.equal(snapshot.canSelect,true)
+      await evaluate("document.querySelector('audio').muted=true")
+      assert.equal(snapshot.canControl,true)
+      const control = action => client.send(JSON.stringify({type:'band.control',songId:snapshot.songs[0].id,...action}))
+      await waitFor("document.querySelector('audio').readyState>=2", 'loaded')
+      control({action:'seek',positionSec:0.45})
+      await waitFor("Math.abs(document.querySelector('audio').currentTime - .45) < .05 && document.querySelector('audio').paused", 'remote seek while paused')
+      control({action:'skip',seconds:-10})
+      await waitFor("document.querySelector('audio').currentTime===0", 'remote rewind')
+      control({action:'play'})
+      await waitFor("!document.querySelector('audio').paused", 'remote play')
+      control({action:'pause'})
+      await waitFor("document.querySelector('audio').paused", 'remote pause')
+      const target = snapshot.songs[1].id
+      client.send(JSON.stringify({type:'band.select',songId:target}))
+      for (let i=0;i<50 && !inbox.some(m=>m.type==='band.state' && m.songId===target && m.playing);i++) await new Promise(resolve=>setTimeout(resolve,100))
+      assert.ok(inbox.some(m=>m.type==='band.state' && m.songId===target && m.playing), 'delegated song plays')
+      await evaluate("window.musiccheck.bandCommand({action:'stop'})")
+      assert.equal(await evaluate('window.musiccheck.bandStatus().then(s=>s.info)'), null)
+      assert.deepEqual(pageErrors,[])
+      console.log('Band desktop OK')
+    } finally { client.terminate() }
+    return
+  }
+
+  if (process.argv.includes('--sidebar')) {
+    await evaluate("document.querySelector('.onboarding-skip')?.click()")
+    assert.equal(await evaluate("!!document.querySelector('aside button[aria-controls=add-source]')"), false)
+    await evaluate("localStorage.setItem('musiccheck.youtube','1'); window.dispatchEvent(new Event('storage'))")
+    await waitFor("!!document.querySelector('aside button[aria-controls=add-source]')", 'add options')
+    await evaluate("document.querySelector('button[aria-controls=add-source]').click()")
+    await waitFor("document.querySelectorAll('#add-source button').length === 2", 'folder and YouTube')
+    await evaluate("localStorage.removeItem('musiccheck.youtube'); window.dispatchEvent(new Event('storage'))")
+    for (const name of ['Luna Valle', 'Kanto']) {
+      await evaluate(`window.musiccheck.scanLibrary(${JSON.stringify(path.join(library, name))})`)
+    }
+    const folders = 'aside section:first-child nav button'
+    for (const id of ['sidebar-playlists', 'sidebar-filters', 'sidebar-artists']) {
+      await evaluate(`document.querySelector('button[aria-controls=${id}]').click()`)
+      await waitFor(`document.getElementById('${id}').hidden`, id)
+    }
+    await send('Page.reload', { ignoreCache: true })
+    await waitFor(`document.querySelectorAll('${folders}').length === 2`, 'both folders')
+    assert.equal(await evaluate("document.querySelectorAll('aside button[aria-expanded=false]').length"), 3)
+    await evaluate("document.querySelector('.onboarding-skip')?.click()")
+    await evaluate(`[...document.querySelectorAll('${folders}')].find(b => b.textContent.includes('Luna Valle')).click()`)
+    await waitFor(`document.querySelector('${folders}[aria-current=true]')?.textContent.includes('Luna Valle')`, 'switch folder')
+    assert.equal(await evaluate("window.musiccheck.listRoots().then(rows => rows.length)"), 2)
+    await evaluate("document.querySelector('button[aria-controls=sidebar-artists]').click()")
+    await waitFor("!document.getElementById('sidebar-artists').hidden", 'expand artists')
+    assert.equal(await evaluate("document.getElementById('sidebar-filters').hidden"), true)
+    assert.deepEqual(pageErrors, [])
+    console.log('Sidebar OK')
+    return
+  }
+
+  if (youtubeOnly) {
+    await send('Network.enable')
+    await send('Network.setBlockedURLs', { urls: ['*youtube-nocookie.com*'] })
+    const launcher = "[...document.querySelectorAll('aside button')].find(b => b.textContent.includes('YouTube'))"
+    assert.equal(await evaluate('Boolean(' + launcher + ')'), false)
+    await evaluate("document.querySelector('.onboarding-skip')?.click()")
+    await evaluate("localStorage.setItem('musiccheck.youtube','1'); window.dispatchEvent(new Event('storage'))")
+    const add = "document.querySelector('aside button[aria-controls=add-source]')"
+    const openYouTube = async () => {
+      await waitFor(add + ' != null', 'add source')
+      await evaluate(add + '.click()')
+      await waitFor(launcher + ' != null', 'YouTube')
+      assert.equal(await evaluate("document.querySelectorAll('#add-source button').length"), 2)
+      await evaluate(launcher + '.click()')
+    }
+    await openYouTube()
+    await waitFor("!!document.querySelector('dialog[open] form')", 'form')
+    const submit = url => evaluate(`(() => {
+      const form = document.querySelector('dialog form')
+      form.elements.url.value = ${JSON.stringify(url)}
+      form.requestSubmit()
+    })()`)
+    await submit('https://youtube.com.example.org/watch?v=abcdefghijk')
+    await waitFor("!!document.querySelector('dialog [role=alert]')", 'invalid link')
+    await submit('https://youtu.be/abcdefghijk')
+    await waitFor("!!document.querySelector('main [data-video-dock] iframe')", 'video')
+    assert.equal(await evaluate("document.querySelector('main [data-video-dock] iframe').src"), 'https://www.youtube-nocookie.com/embed/abcdefghijk')
+    assert.equal(await evaluate("!!document.querySelector('dialog[open]')"), false)
+    assert.equal(await evaluate("Math.abs(document.querySelector('main').getBoundingClientRect().bottom - document.querySelector('[data-video-dock]').getBoundingClientRect().bottom) < 3"), true)
+    await waitFor("document.querySelector('tbody tr svg[aria-label=YouTube]')?.getBoundingClientRect().width > 12", 'YouTube icon')
+    const webSong = await evaluate(`window.musiccheck.listSongs({ rootPath: null, includeWeb: true, format: 'WEB' }).then(rows => rows[0])`)
+    assert.equal(webSong.format, 'WEB')
+    assert.equal(webSong.file_name, 'abcdefghijk')
+    assert.equal(webSong.missing, false)
+    await evaluate(`window.musiccheck.updateSong(${webSong.id}, {score: 4, producer_notes: 'web test'})`)
+    const list = await evaluate("window.musiccheck.createPlaylist('Web test')")
+    await evaluate(`window.musiccheck.addSongToPlaylist(${list.id}, ${webSong.id})`)
+    assert.equal(await evaluate(`window.musiccheck.listPlaylistSongs(${list.id}).then(rows => rows[0].score)`), 4)
+    await evaluate("document.querySelector('[data-video-dock] button:last-child').click()")
+    await waitFor("!!document.querySelector('tbody tr')", 'catalog')
+    await evaluate("document.querySelector('tbody tr').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))")
+    await waitFor("!!document.querySelector('main [data-video-dock] iframe')", 'play from catalog')
+    await openYouTube()
+    await waitFor("!!document.querySelector('dialog form')", 'back')
+    await submit('https://www.youtube.com/playlist?list=PL123456789')
+    await waitFor("document.querySelector('main [data-video-dock] iframe')?.src.includes('videoseries?list=PL123456789')", 'playlist')
+    await waitFor("document.querySelectorAll('tbody tr').length === 2", 'video and playlist in catalog')
+    await openYouTube()
+    await waitFor("!!document.querySelector('dialog form')", 'add only')
+    assert.equal(await evaluate("!!document.querySelector('dialog h3')"), false)
+    await evaluate("document.querySelector('dialog header button').click()")
+    await evaluate("document.querySelector('[data-video-dock] button:last-child').click()")
+    await evaluate("[...document.querySelectorAll('tbody tr')].find(row => row.textContent.includes('PL123456789')).dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))")
+    await waitFor("document.querySelector('[data-video-dock] iframe')?.src.includes('videoseries?list=PL123456789')", 'reopen saved playlist')
+    console.log('YouTube catalog OK')
+    const height = await evaluate("document.querySelector('[data-video-dock] iframe').clientHeight")
+    await evaluate("document.querySelector('[data-video-dock] button:nth-of-type(3)').click()")
+    await waitFor("document.querySelector('[data-video-dock] iframe').clientHeight > " + height, 'zoom')
+    await evaluate("document.querySelector('[data-video-dock] button:nth-of-type(4)').click()")
+    await waitFor("document.fullscreenElement === document.querySelector('[data-video-dock] iframe')", 'fullscreen')
+    await evaluate("void document.exitFullscreen()")
+    await waitFor("!document.fullscreenElement", 'exit fullscreen')
+    await evaluate("localStorage.removeItem('musiccheck.youtube'); window.dispatchEvent(new Event('storage'))")
+    await waitFor("!document.querySelector('dialog[data-youtube], [data-video-dock]')", 'disabled')
+    assert.deepEqual(pageErrors, [])
+    console.log('YouTube OK')
+    return
+  }
+
   /* 1. Preload ------------------------------------------------------------- */
   const apiInfo = await evaluate(
     '({ type: typeof window.musiccheck, keys: Object.keys(window.musiccheck).sort() })',
@@ -286,6 +473,10 @@ async function main() {
   assert.equal(apiInfo.type, 'object', 'contextBridge debe exponer window.musiccheck')
   assert.deepEqual(apiInfo.keys, [
     'addSongToPlaylist',
+    'addYouTubeLink',
+    'bandCommand',
+    'bandPosition',
+    'bandStatus',
     'cancelScan',
     'createPlaylist',
     'deletePlaylist',
@@ -305,11 +496,15 @@ async function main() {
     'listPlaylists',
     'listRoots',
     'listSongs',
+    'onBandChange',
+    'onBandControl',
+    'onBandSelect',
     'onLanControl',
     'onLanSessionUpdate',
     'onScanProgress',
     'onTrayCommand',
     'removeSongFromPlaylist',
+    'removeYouTubeLink',
     'renamePlaylist',
     'reorderPlaylist',
     'revealSong',
@@ -1057,7 +1252,7 @@ async function main() {
       lang: document.documentElement.lang,
       stored: window.localStorage.getItem('musiccheck.locale'),
       translated: text.includes('Appearance and language'),
-      spanish: text.includes('Carpeta activa'),
+      spanish: text.includes('Carpetas'),
       snippet: text.slice(0, 500),
     }
   })()`)

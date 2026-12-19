@@ -73,7 +73,7 @@ export function LanSessionPanel({ isOpen, onClose, onStart, onStop }: LanSession
   useEffect(() => {
     if (!isOpen || sessionInfo?.active !== true) return
     const timer = window.setTimeout(() => {
-      void window.musiccheck.lanSetPlaylist(queue)
+      void window.musiccheck.lanSetPlaylist(queue.filter(song => song.format !== 'WEB'))
     }, 400)
     return () => window.clearTimeout(timer)
   }, [isOpen, sessionInfo?.active, queue])
@@ -88,7 +88,7 @@ export function LanSessionPanel({ isOpen, onClose, onStart, onStop }: LanSession
     try {
       // Se comparte exactamente la cola visible del host (catálogo filtrado o
       // playlist activa), así los índices coinciden con lo que suena.
-      await window.musiccheck.lanSetPlaylist(queue)
+      await window.musiccheck.lanSetPlaylist(queue.filter(song => song.format !== 'WEB'))
       const result = await window.musiccheck.lanStart()
       window.dispatchEvent(new CustomEvent('musiccheck-lan-started'))
       notify(t('Sesión iniciada en {url}', { url: result.url }), 'success')

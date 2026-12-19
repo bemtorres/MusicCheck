@@ -1,9 +1,11 @@
+import { YouTubeIcon } from './YouTubeIcon'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Music2 } from 'lucide-react'
 import { toCoverUrl } from '@/lib/media'
 
 interface CoverArtProps {
   coverPath: string | null | undefined
+  youtube?: boolean
   alt?: string
   className?: string
   iconClassName?: string
@@ -17,6 +19,7 @@ interface CoverArtProps {
  */
 export function CoverArt({
   coverPath,
+  youtube,
   alt = '',
   className = '',
   iconClassName = 'size-4 text-mist-500',
@@ -34,7 +37,9 @@ export function CoverArt({
     <div
       className={`flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-ink-700 to-ink-850 ${className}`}
     >
-      {showImage ? (
+      {youtube ? (
+        <YouTubeIcon className="size-2/3" />
+      ) : showImage ? (
         <img
           src={toCoverUrl(coverPath!)}
           alt={alt}

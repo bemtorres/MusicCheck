@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Copy, ExternalLink, ListMusic, Loader2, Play, Plus } from 'lucide-react'
+import { Check, Copy, ExternalLink, ListMusic, Loader2, Play, Plus, Trash2 } from 'lucide-react'
 import type { Song } from '@shared/types'
 import { errorMessage } from '@/lib/format'
 import { useLibrary } from '@/state/LibraryContext'
@@ -21,6 +21,8 @@ export function SongContextMenu({ song, x, y, onClose }: SongContextMenuProps) {
     playlists,
     playSong,
     revealSong,
+    clearVideo,
+    refreshLibrary,
     addSongToPlaylist,
     removeSongFromPlaylist,
     notify,
@@ -218,13 +220,30 @@ export function SongContextMenu({ song, x, y, onClose }: SongContextMenuProps) {
         onClick={() => void copy(song.file_path, t('Ruta copiada'))}
       >
         <Copy className="size-3.5 shrink-0" />
-        {t('Copiar ruta del archivo')}
+        {song.format === 'WEB' ? 'Copiar URL' : t('Copiar ruta del archivo')}
       </button>
 
+      {song.format === 'WEB' && (
+        <button type="button" role="menuitem" className={ITEM_CLASS} onClick={async () => {
+          onClose()
+          if (!window.confirm(t('¿Eliminar del catálogo junto con sus evaluaciones y notas?'))) return
+          try {
+            await window.musiccheck.removeYouTubeLink(song.id)
+            clearVideo(song.id)
+            await refreshLibrary()
+          } catch (error) {
+            notify(errorMessage(error), 'error')
+          }
+        }}>
+          <Trash2 className="size-3.5 shrink-0" />
+          {t('Eliminar del catálogo')}
+        </button>
+      )}
       <button
         type="button"
         role="menuitem"
         className={ITEM_CLASS}
+        hidden={song.format === 'WEB'}
         disabled={song.missing}
         onClick={() => {
           void revealSong(song.id)

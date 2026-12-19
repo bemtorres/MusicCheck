@@ -10,6 +10,24 @@ import type { AppearanceState, ScanProgress, TrayCommand, TrayState } from '../s
  * ni APIs de Node: el renderer queda aislado del sistema operativo.
  */
 const api: MusicCheckApi = {
+  onBandControl: callback => {
+    const listener = (_event: IpcRendererEvent, control: Parameters<typeof callback>[0]) => callback(control)
+    ipcRenderer.on(IPC.bandControl, listener)
+    return () => { ipcRenderer.removeListener(IPC.bandControl, listener) }
+  },
+  onBandSelect: callback => {
+    const listener = (_event: IpcRendererEvent, song: Parameters<typeof callback>[0]) => callback(song)
+    ipcRenderer.on(IPC.bandSelect, listener)
+    return () => { ipcRenderer.removeListener(IPC.bandSelect, listener) }
+  },
+  bandCommand: command => ipcRenderer.invoke(IPC.bandCommand, command),
+  bandStatus: () => ipcRenderer.invoke(IPC.bandStatus),
+  bandPosition: position => ipcRenderer.send(IPC.bandPosition, position),
+  onBandChange: callback => {
+    const listener = (_event: IpcRendererEvent, info: Parameters<typeof callback>[0]) => callback(info)
+    ipcRenderer.on(IPC.bandChange, listener)
+    return () => { ipcRenderer.removeListener(IPC.bandChange, listener) }
+  },
   selectFolder: () => ipcRenderer.invoke(IPC.selectFolder),
   listRoots: () => ipcRenderer.invoke(IPC.listRoots),
   getActiveRoot: () => ipcRenderer.invoke(IPC.getActiveRoot),
@@ -33,12 +51,14 @@ const api: MusicCheckApi = {
   undoSong: (songId) => ipcRenderer.invoke(IPC.undoSong, songId),
   selectCover: (songId) => ipcRenderer.invoke(IPC.selectCover, songId),
   removeCover: (songId) => ipcRenderer.invoke(IPC.removeCover, songId),
-  getStats: (rootPath) => ipcRenderer.invoke(IPC.getStats, rootPath),
+  getStats: (rootPath, web) => ipcRenderer.invoke(IPC.getStats, rootPath, web),
   revealSong: (songId) => ipcRenderer.invoke(IPC.revealSong, songId),
 
-  listArtists: (rootPath) => ipcRenderer.invoke(IPC.listArtists, rootPath),
+  listArtists: (rootPath, web) => ipcRenderer.invoke(IPC.listArtists, rootPath, web),
   updateArtist: (artistId, patch) => ipcRenderer.invoke(IPC.updateArtist, artistId, patch),
 
+  addYouTubeLink: (link) => ipcRenderer.invoke(IPC.addYouTubeLink, link),
+  removeYouTubeLink: (id) => ipcRenderer.invoke(IPC.removeYouTubeLink, id),
   listPlaylists: () => ipcRenderer.invoke(IPC.listPlaylists),
   createPlaylist: (name) => ipcRenderer.invoke(IPC.createPlaylist, name),
   renamePlaylist: (playlistId, name) => ipcRenderer.invoke(IPC.renamePlaylist, playlistId, name),

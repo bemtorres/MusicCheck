@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { updateFile } from 'music-metadata/node'
+import { validLink, type YouTubeLink } from '../shared/youtube'
+import { getDb, saveWebLink } from './db'
 import { IPC } from '../shared/ipc'
 import type { InstalledSkin, SkinSavePayload } from '../shared/skins'
 import type {
@@ -112,6 +114,8 @@ function normalizeFilter(raw: unknown): SongFilter {
   const statuses: StatusFilter[] = ['all', 'pending', 'approved', 'needs_work', 'rejected']
 
   return {
+    includeWeb: value.includeWeb === true,
+    format: typeof value.format === 'string' ? value.format : null,
     rootPath: typeof value.rootPath === 'string' ? value.rootPath : null,
     status: statuses.includes(value.status as StatusFilter)
       ? (value.status as StatusFilter)
@@ -171,16 +175,17 @@ export function registerIpcHandlers(): void {
 
     const rootPath = path.resolve(result.filePaths[0])
     await assertDirectory(rootPath)
-    addRoot(rootPath)
-    setActiveRoot(rootPath)
-    await loadProjectForRoot(rootPath)
-    return addRoot(rootPath)
+    const known = listRoots().some(root => root.path.toLowerCase() === rootPath.toLowerCase())
+    if (!known) await loadProjectForRoot(rootPath)
+    const root = addRoot(rootPath)
+    setActiveRoot(root.path)
+    return root
   })
 
-  ipcMain.handle(IPC.setActiveRoot, async (_event, rawPath: unknown) => {
+  ipcMain.handle(IPC.setActiveRoot, (_event, rawPath: unknown) => {
     const rootPath = path.resolve(requireString(rawPath, 'rootPath'))
+    // Cambiar de carpeta registrada no debe restaurar una copia antigua del catálogo.
     setActiveRoot(rootPath)
-    await loadProjectForRoot(rootPath)
   })
 
   ipcMain.handle(IPC.scanLibrary, async (event: IpcMainInvokeEvent, rawPath: unknown) => {
@@ -324,9 +329,9 @@ export function registerIpcHandlers(): void {
     return song
   })
 
-  ipcMain.handle(IPC.getStats, (_event, rawRoot: unknown) => {
+  ipcMain.handle(IPC.getStats, (_event, rawRoot: unknown, web: unknown) => {
     const rootPath = typeof rawRoot === 'string' && rawRoot.length > 0 ? rawRoot : null
-    return getStats(rootPath)
+    return getStats(rootPath, web === true)
   })
 
   ipcMain.handle(IPC.revealSong, (_event, rawId: unknown) => {
@@ -343,9 +348,9 @@ export function registerIpcHandlers(): void {
 
   /* -------------------------------- Artistas ------------------------------- */
 
-  ipcMain.handle(IPC.listArtists, (_event, rawRoot: unknown) => {
+  ipcMain.handle(IPC.listArtists, (_event, rawRoot: unknown, web: unknown) => {
     const rootPath = typeof rawRoot === 'string' && rawRoot.length > 0 ? rawRoot : null
-    return listArtists(rootPath)
+    return listArtists(rootPath, web === true)
   })
 
   ipcMain.handle(IPC.updateArtist, async (_event, rawId: unknown, rawPatch: unknown) => {
@@ -358,6 +363,13 @@ export function registerIpcHandlers(): void {
 
   /* --------------------------------- Listas -------------------------------- */
 
+  ipcMain.handle(IPC.addYouTubeLink, (_, link: YouTubeLink) => {
+    if (!validLink(link)) throw new Error('Invalid YouTube link')
+    return saveWebLink(link)
+  })
+  ipcMain.handle(IPC.removeYouTubeLink, (_, id: unknown) => {
+    getDb().prepare("DELETE FROM songs WHERE format = 'WEB' AND id = ?").run(requireNumber(id, 'id'))
+  })
   ipcMain.handle(IPC.listPlaylists, () => listPlaylists())
 
   ipcMain.handle(IPC.createPlaylist, async (_event, rawName: unknown) => {

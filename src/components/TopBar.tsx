@@ -2,6 +2,7 @@ import { Folder, Loader2, Settings2 } from 'lucide-react'
 import { formatCount } from '@/lib/format'
 import { useLibrary } from '@/state/LibraryContext'
 import { useI18n } from '@/i18n'
+import { BandSession } from './BandSession'
 import { LanSessionButton } from '@/components/LanSessionButton'
 import { WindowControls } from '@/components/WindowControls'
 
@@ -71,6 +72,7 @@ export function TopBar() {
             </span>
           ) : null}
 
+          <BandSession />
           <LanSessionButton />
           <button
             type="button"

@@ -109,6 +109,7 @@ export interface HistoryEntry {
 }
 
 export interface SongFilter {
+  includeWeb?: boolean
   rootPath: string | null
   status: StatusFilter
   artistId: number | null

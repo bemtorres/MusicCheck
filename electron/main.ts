@@ -6,7 +6,9 @@ import { registerMediaProtocol, registerMediaScheme } from './media'
 import { applyWindowMaterialToWindow, getActiveSkin, registerSkinProtocol } from './skins'
 import { createTray, destroyTray, isTrayAvailable } from './tray'
 import { createLanServer, getLanServer } from './server'
-import { listSongs, getActiveRoot } from './db'
+import { BandServer, bandAddresses } from './band-server'
+import type { BandCommand, BandPosition } from '../shared/band-protocol'
+import { listSongs, getSong, getSongFilePath, getActiveRoot } from './db'
 import { IPC } from '../shared/ipc'
 import type { LanHostState } from '../shared/lan-protocol'
 import type { Song } from '../shared/types'
@@ -40,6 +42,16 @@ const userDataOverride = process.env.MUSICCHECK_USER_DATA
 if (userDataOverride) {
   app.setPath('userData', path.resolve(userDataOverride))
 }
+
+const band = new BandServer(info => {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.bandChange, info)
+}, id => {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  const song = getSong(id)
+  if (song && !song.missing && song.format !== 'WEB') mainWindow.webContents.send(IPC.bandSelect, song)
+}, control => {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC.bandControl, control)
+}, getSongFilePath)
 
 function createWindow(): void {
   const activeSkin = getActiveSkin()
@@ -84,12 +96,17 @@ function createWindow(): void {
     if (isTrayAvailable()) mainWindow?.hide()
   })
 
+  mainWindow.webContents.on('render-process-gone', () => band.stop())
+  mainWindow.webContents.on('did-start-navigation', (_event, _url, inPlace, isMainFrame) => {
+    if (isMainFrame && !inPlace) band.stop()
+  })
   mainWindow.on('restore', hideWidgetWindow)
   mainWindow.on('show', hideWidgetWindow)
 
   mainWindow.on('closed', () => {
     hideWidgetWindow()
     mainWindow = null
+    band.stop()
   })
 
   if (isDev) {
@@ -209,15 +226,27 @@ function openSettingsWindow(parent: BrowserWindow | null): void {
 }
 
 function installSecurityPolicies(): void {
+  // file:// no aporta una identidad HTTP al reproductor incrustado.
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ['https://www.youtube-nocookie.com/embed/*'] },
+    (details, done) => {
+      const headers = details.requestHeaders
+      if (details.resourceType === 'subFrame' && details.webContentsId === mainWindow?.webContents.id) {
+        headers.Referer = 'https://studio.musiccheck.app/'
+      }
+      done({ requestHeaders: headers })
+    },
+  )
+
   // La app no necesita cámara, micrófono, notificaciones ni geolocalización.
-  // Solo se autoriza escribir en el portapapeles (copiar la ruta de un tema).
+  // La pantalla completa se limita a la ventana principal.
   const allowedPermissions = new Set(['clipboard-sanitized-write'])
 
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(allowedPermissions.has(permission))
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
+    callback(allowedPermissions.has(permission) || (permission === 'fullscreen' && contents === mainWindow?.webContents))
   })
-  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
-    return allowedPermissions.has(permission)
+  session.defaultSession.setPermissionCheckHandler((contents, permission) => {
+    return allowedPermissions.has(permission) || (permission === 'fullscreen' && contents === mainWindow?.webContents)
   })
 
   app.on('web-contents-created', (_event, contents) => {
@@ -288,6 +317,41 @@ if (!gotSingleInstanceLock) {
       }
     })
     installSecurityPolicies()
+
+    const isDirector = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) =>
+      !!mainWindow && event.sender === mainWindow.webContents && event.senderFrame === event.sender.mainFrame
+    ipcMain.handle(IPC.bandStatus, event => {
+      if (!isDirector(event)) throw new Error('Solo la ventana principal puede dirigir el ensayo.')
+      return { info: band.status(), addresses: bandAddresses() }
+    })
+    ipcMain.on(IPC.bandPosition, (event, state: BandPosition) => {
+      if (isDirector(event) && state && Number.isFinite(state.positionSec)) {
+        band.update({ songId: state.songId, positionSec: Math.max(0, state.positionSec), playing: state.playing === true })
+      }
+    })
+    ipcMain.handle(IPC.bandCommand, async (event, command: BandCommand) => {
+      if (!isDirector(event)) throw new Error('Acceso denegado.')
+      switch (command.action) {
+        case 'start': {
+          if (!bandAddresses().some(n => n.address === command.address)) throw new Error('Selecciona una red local disponible.')
+          if (!Array.isArray(command.ids) || command.ids.length > 300) throw new Error('Selecciona hasta 300 temas.')
+          const songs = [...new Set(command.ids)].flatMap(id => {
+            const song = Number.isSafeInteger(id) && getSong(id)
+            if (!song || song.missing || song.format === 'WEB') return []
+            return [{ id, title: song.title, artist: song.artist_name, duration: song.duration_sec,
+              lyrics: command.lyrics === true ? song.lyrics : undefined }]
+          })
+          if (Buffer.byteLength(JSON.stringify(songs)) > 2000000) throw new Error('Elige una lista más corta o desactiva las letras.')
+          return band.start(command.address, command.name, songs)
+        }
+        case 'selector': return band.setSelector(command.id, command.transport === true)
+        case 'modules': return band.setModules(command.id, command.modules)
+        case 'accept': return band.accept(command.id)
+        case 'remove': return band.remove(command.id)
+        case 'renew': return band.renew()
+        case 'stop': return band.stop()
+      }
+    })
 
     // LAN Server
     const lanServer = createLanServer()
@@ -391,6 +455,7 @@ if (!gotSingleInstanceLock) {
 
   app.on('will-quit', () => {
     settingsWindow?.close()
+    band.stop()
     getLanServer()?.stop()
     destroyTray()
     closeDatabase()

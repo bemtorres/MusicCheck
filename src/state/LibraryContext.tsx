@@ -1,3 +1,5 @@
+import { parseYouTube, type YouTubeLink } from '@shared/youtube'
+import { useYouTubeEnabled } from '@/lib/youtube'
 import {
   createContext,
   useCallback,
@@ -62,6 +64,8 @@ export interface LibraryContextValue {
   filters: FilterState
   selectedSong: Song | null
   track: Song | null
+  video: YouTubeLink | null
+  setVideo: (video: YouTubeLink | null) => void
   playSignal: number
   appInfo: AppInfo | null
   isBootstrapping: boolean
@@ -101,6 +105,7 @@ export interface LibraryContextValue {
   rescan: () => Promise<void>
   cancelScan: () => void
   switchRoot: (rootPath: string) => Promise<void>
+  clearVideo: (id?: number) => void
   refreshLibrary: () => Promise<void>
   revealSong: (songId: number) => Promise<void>
 
@@ -124,6 +129,7 @@ function sortPlaylists(rows: Playlist[]): Playlist[] {
 }
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
+  const web = useYouTubeEnabled()
   const [roots, setRoots] = useState<Root[]>([])
   const [activeRoot, setActiveRoot] = useState<Root | null>(null)
   const [songs, setSongs] = useState<Song[]>([])
@@ -132,6 +138,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   const [filters, setFilters] = useState<FilterState>(INITIAL_FILTERS)
   const [selectedSong, setSelectedSong] = useState<Song | null>(null)
   const [track, setTrack] = useState<Song | null>(null)
+  const [video, setVideo] = useState<YouTubeLink | null>(null)
   const [playSignal, setPlaySignal] = useState(0)
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
 
@@ -178,7 +185,25 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     })
   }, [activePlaylist, filters, playlistSongs, songs])
 
-  const queue = activePlaylist ? playlistSongs : songs
+  const queue = useMemo(() => {
+    const rows = activePlaylist ? playlistSongs : songs
+    return web ? rows : rows.filter(song => song.format !== 'WEB')
+  }, [activePlaylist, playlistSongs, songs, web])
+
+  const clearVideo = useCallback((id?: number) => {
+    const keep = (song: Song | null) =>
+      song?.format === 'WEB' && (!id || song.id === id) ? null : song
+    if (!id || track?.id === id) setVideo(null)
+    setSelectedSong(keep)
+    setTrack(keep)
+  }, [track?.id])
+
+  useEffect(() => {
+    if (!web) {
+      clearVideo()
+      setFilters(old => old.format === 'WEB' ? { ...old, format: null } : old)
+    }
+  }, [web, clearVideo])
 
   const scanningRef = useRef(false)
   const songsRequestRef = useRef(0)
@@ -246,7 +271,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   /* ------------------------------ Canciones -------------------------------- */
 
   useEffect(() => {
-    if (!activeRootPath) {
+    if (!activeRootPath && !web) {
       setSongs([])
       setIsLoadingSongs(false)
       return
@@ -260,6 +285,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       try {
         const rows = await window.musiccheck.listSongs({
           rootPath: activeRootPath,
+          includeWeb: web,
           status: filters.status,
           artistId: filters.artistId,
           search: debouncedSearch,
@@ -284,12 +310,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false
     }
-  }, [activeRootPath, filters, debouncedSearch, listVersion, notify])
+  }, [web, activeRootPath, filters, debouncedSearch, listVersion, notify])
 
   /* --------------------------- Stats + artistas --------------------------- */
 
   useEffect(() => {
-    if (!activeRootPath) {
+    if (!activeRootPath && !web) {
       setStats(null)
       setArtists([])
       return
@@ -300,8 +326,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         const [nextStats, nextArtists] = await Promise.all([
-          window.musiccheck.getStats(activeRootPath),
-          window.musiccheck.listArtists(activeRootPath),
+          window.musiccheck.getStats(activeRootPath, web),
+          window.musiccheck.listArtists(activeRootPath, web),
         ])
         if (!alive) return
         setStats(nextStats)
@@ -314,7 +340,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false
     }
-  }, [activeRootPath, metaVersion, notify])
+  }, [web, activeRootPath, metaVersion, notify])
 
   /* --------------------------------- Listas -------------------------------- */
 
@@ -427,10 +453,17 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const playSong = useCallback((song: Song) => {
+    if (song.format === 'WEB' && !web) {
+      notify('Activa YouTube en Ajustes para reproducir este video.', 'error')
+      return
+    }
     setSelectedSong(song)
     setTrack(song)
+    setVideo(song.format === 'WEB'
+      ? parseYouTube(song.file_path, song.title.slice(0, 150))
+      : null)
     setPlaySignal((signal) => signal + 1)
-  }, [])
+  }, [web, notify])
 
   const updateSong = useCallback(async (songId: number, patch: SongPatch) => {
     const updated = await window.musiccheck.updateSong(songId, patch)
@@ -641,8 +674,10 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       const nextRoots = await window.musiccheck.listRoots()
       setRoots(nextRoots)
       setActiveRoot(root)
+      setActivePlaylistId(null)
       setFilters(INITIAL_FILTERS)
       setSelectedSong(null)
+      setVideo(null)
       setTrack(null)
       setSongs([])
       await scan(root.path)
@@ -670,6 +705,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         setActiveRoot(root)
         setFilters(INITIAL_FILTERS)
         setSelectedSong(null)
+        setVideo(null)
         setTrack(null)
         setSongs([])
         setScanProgress(null)
@@ -709,6 +745,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     selectedSong,
     track,
     playSignal,
+    video: web ? video : null,
+    setVideo,
     appInfo,
     isBootstrapping,
     isLoadingSongs,
@@ -742,6 +780,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     rescan,
     cancelScan,
     switchRoot,
+    clearVideo,
     refreshLibrary,
     revealSong,
     openArtistEditor,
